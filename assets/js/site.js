@@ -47,8 +47,25 @@
   var headerInner = document.querySelector('.header-inner');
   var heroStage = opening.querySelector('.hero-stage');
   var invitationCaption = opening.querySelector('.invitation-caption');
+  var ticketPlane = opening.querySelector('.tear-ticket-plane');
   var ticketTab = opening.querySelector('.tear-ticket-tab');
   var ticketArrival = opening.querySelector('.ticket-stage .scene-arrival');
+  var reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var ticketBaseRx = 6;
+  var ticketBaseRy = -6;
+  var ticketBaseRz = -2.5;
+  var ticketBaseGx = 34;
+  var ticketBaseGy = 28;
+  var ticketTiltRx = 0;
+  var ticketTiltRy = 0;
+  var ticketTargetRx = 0;
+  var ticketTargetRy = 0;
+  var ticketPointerActive = false;
+  var ticketTargetGx = 50;
+  var ticketTargetGy = 50;
+  var ticketCurGx = 34;
+  var ticketCurGy = 28;
+  var ticketTiltFrame = 0;
   var countdownArrival = opening.querySelector('.countdown-stage .scene-arrival');
   var takeoffScene = opening.querySelector('.takeoff-scene');
   var takeoffCaption = takeoffScene.querySelector('.takeoff-caption');
@@ -114,15 +131,61 @@
     return easeScene((position - phase.start) / (phase.enterEnd - phase.start));
   }
 
+  function applyTicket3D() {
+    var rx = reduceMotion ? 0 : ticketBaseRx + ticketTiltRx;
+    var ry = reduceMotion ? 0 : ticketBaseRy + ticketTiltRy;
+    var rz = reduceMotion ? -2.5 : ticketBaseRz;
+    ticketPlane.style.setProperty('--ticket-rx', rx.toFixed(2) + 'deg');
+    ticketPlane.style.setProperty('--ticket-ry', ry.toFixed(2) + 'deg');
+    ticketPlane.style.setProperty('--ticket-rz', rz.toFixed(2) + 'deg');
+    ticketPlane.style.setProperty('--ticket-glare-x', ticketCurGx.toFixed(1) + '%');
+    ticketPlane.style.setProperty('--ticket-glare-y', ticketCurGy.toFixed(1) + '%');
+  }
+
+  function stepTicketTilt() {
+    ticketTiltFrame = 0;
+    var goalRx = ticketPointerActive ? ticketTargetRx : 0;
+    var goalRy = ticketPointerActive ? ticketTargetRy : 0;
+    var goalGx = ticketPointerActive ? ticketTargetGx : ticketBaseGx;
+    var goalGy = ticketPointerActive ? ticketTargetGy : ticketBaseGy;
+    ticketTiltRx += (goalRx - ticketTiltRx) * 0.14;
+    ticketTiltRy += (goalRy - ticketTiltRy) * 0.14;
+    ticketCurGx += (goalGx - ticketCurGx) * 0.14;
+    ticketCurGy += (goalGy - ticketCurGy) * 0.14;
+    applyTicket3D();
+    if (
+      Math.abs(goalRx - ticketTiltRx) > 0.04 ||
+      Math.abs(goalRy - ticketTiltRy) > 0.04 ||
+      Math.abs(goalGx - ticketCurGx) > 0.15 ||
+      Math.abs(goalGy - ticketCurGy) > 0.15
+    ) {
+      ticketTiltFrame = requestAnimationFrame(stepTicketTilt);
+    }
+  }
+
+  function queueTicketTilt() {
+    if (!ticketTiltFrame && !reduceMotion) ticketTiltFrame = requestAnimationFrame(stepTicketTilt);
+  }
+
   function updateTicketTear(position) {
-    // Peel from the top with the bottom anchored, then let the stub fall.
+    // Peel from the top in 3D with the bottom anchored, then let the stub tumble away.
     var holdDistance = ticketPhase.exitStart - ticketPhase.enterEnd;
     var tearStart = ticketPhase.enterEnd + holdDistance * 0.15;
     var tearEnd = ticketPhase.exitStart - holdDistance * 0.15;
     var tear = limitProgress((position - tearStart) / (tearEnd - tearStart));
     var peel = easeScene(tear / 0.52);
     var drop = easeScene((tear - 0.52) / 0.48);
-    ticketTab.style.transform = 'translate3d(' + drop * 80 + '%, ' + drop * 44 + '%, 0) rotate(' + (peel * 9 + drop * 15) + 'deg)';
+    if (reduceMotion) {
+      ticketTab.style.transform = 'translate3d(' + drop * 80 + '%, ' + drop * 44 + '%, 0) rotate(' + (peel * 9 + drop * 15) + 'deg)';
+    } else {
+      var zLift = peel * 26 + drop * 40;
+      var rx = peel * 7 + drop * 16;
+      var ry = -(peel * 24 + drop * 30);
+      var rz = peel * 9 + drop * 14;
+      ticketTab.style.transform =
+        'translate3d(' + (drop * 74) + '%, ' + (drop * 42) + '%, ' + zLift.toFixed(1) + 'px) ' +
+        'rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) rotateZ(' + rz.toFixed(2) + 'deg)';
+    }
     ticketTab.style.opacity = 1 - drop;
   }
 
@@ -144,10 +207,23 @@
     titlePhase.layer.style.transform = 'translate3d(0, ' + (-48 * titleExit) + 'px, 0) scale(' + (1 - 0.10 * titleExit) + ')';
     // Keep the stage fixed and move only the ticket and countdown artwork.
     var entranceOffset = Math.min(openingHeight / 6, 104);
-    var ticketOffset = entranceOffset * (1 - arrival(ticketPhase, position)) - 42 * departure(ticketPhase, position);
+    var ticketIn = arrival(ticketPhase, position);
+    var ticketOut = departure(ticketPhase, position);
+    var ticketOffset = entranceOffset * (1 - ticketIn) - 42 * ticketOut;
+    var ticketHold = limitProgress((position - ticketPhase.enterEnd) / Math.max(1, ticketPhase.exitStart - ticketPhase.enterEnd));
     var countdownIn = arrival(countdownPhase, position);
     var countdownOffset = entranceOffset * (1 - countdownIn) - 42 * departure(countdownPhase, position);
-    ticketArrival.style.transform = 'translate3d(0, ' + ticketOffset + 'px, 0)';
+    ticketArrival.style.transform = 'translate3d(0, ' + ticketOffset + 'px, 0) scale(' + (0.93 + 0.07 * ticketIn).toFixed(4) + ')';
+    ticketBaseRx = 18 * (1 - ticketIn) + 5.5 - 12 * ticketOut;
+    ticketBaseRy = -12 * (1 - ticketIn) + (-5.5 + 11 * ticketHold);
+    ticketBaseRz = -2.5 + 1.2 * (1 - ticketIn);
+    ticketBaseGx = 22 + ticketHold * 56;
+    ticketBaseGy = 24 + Math.sin(ticketHold * Math.PI) * 26;
+    if (!ticketPointerActive) {
+      ticketCurGx = ticketBaseGx;
+      ticketCurGy = ticketBaseGy;
+    }
+    applyTicket3D();
     countdownArrival.style.transform = 'translate3d(0, ' + countdownOffset + 'px, 0) scale(' + (0.90 + 0.10 * countdownIn) + ')';
     updateTicketTear(position);
 
@@ -180,6 +256,26 @@
   }
   window.addEventListener('scroll', queueSceneUpdate, { passive: true });
   window.addEventListener('pageshow', measureOpening);
+  if (!reduceMotion && matchMedia('(hover: hover)').matches) {
+    openingStage.addEventListener('pointermove', function (event) {
+      if (event.pointerType !== 'mouse' || !(ticketPhase.opacity > 0.15)) return;
+      var rect = ticketPlane.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var nx = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2));
+      var ny = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2));
+      ticketPointerActive = true;
+      ticketTargetRy = nx * 10;
+      ticketTargetRx = -ny * 8;
+      ticketTargetGx = 50 + nx * 38;
+      ticketTargetGy = 50 + ny * 34;
+      queueTicketTilt();
+    }, { passive: true });
+    openingStage.addEventListener('pointerleave', function () {
+      if (!ticketPointerActive) return;
+      ticketPointerActive = false;
+      queueTicketTilt();
+    });
+  }
 
   var targetTime = new Date(document.querySelector('.hero-details time').dateTime).getTime();
   var elDays = document.getElementById('cd-days');

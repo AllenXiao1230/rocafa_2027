@@ -50,7 +50,6 @@
   var ticketPlane = opening.querySelector('.tear-ticket-plane');
   var ticketTab = opening.querySelector('.tear-ticket-tab');
   var ticketArrival = opening.querySelector('.ticket-stage .scene-arrival');
-  var reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var ticketBaseRx = 6;
   var ticketBaseRy = -6;
   var ticketBaseRz = -2.5;
@@ -132,9 +131,9 @@
   }
 
   function applyTicket3D() {
-    var rx = reduceMotion ? 0 : ticketBaseRx + ticketTiltRx;
-    var ry = reduceMotion ? 0 : ticketBaseRy + ticketTiltRy;
-    var rz = reduceMotion ? -2.5 : ticketBaseRz;
+    var rx = ticketBaseRx + ticketTiltRx;
+    var ry = ticketBaseRy + ticketTiltRy;
+    var rz = ticketBaseRz;
     ticketPlane.style.setProperty('--ticket-rx', rx.toFixed(2) + 'deg');
     ticketPlane.style.setProperty('--ticket-ry', ry.toFixed(2) + 'deg');
     ticketPlane.style.setProperty('--ticket-rz', rz.toFixed(2) + 'deg');
@@ -164,7 +163,7 @@
   }
 
   function queueTicketTilt() {
-    if (!ticketTiltFrame && !reduceMotion) ticketTiltFrame = requestAnimationFrame(stepTicketTilt);
+    if (!ticketTiltFrame) ticketTiltFrame = requestAnimationFrame(stepTicketTilt);
   }
 
   function updateTicketTear(position) {
@@ -175,17 +174,13 @@
     var tear = limitProgress((position - tearStart) / (tearEnd - tearStart));
     var peel = easeScene(tear / 0.52);
     var drop = easeScene((tear - 0.52) / 0.48);
-    if (reduceMotion) {
-      ticketTab.style.transform = 'translate3d(' + drop * 80 + '%, ' + drop * 44 + '%, 0) rotate(' + (peel * 9 + drop * 15) + 'deg)';
-    } else {
-      var zLift = peel * 26 + drop * 40;
-      var rx = peel * 7 + drop * 16;
-      var ry = -(peel * 24 + drop * 30);
-      var rz = peel * 9 + drop * 14;
-      ticketTab.style.transform =
-        'translate3d(' + (drop * 74) + '%, ' + (drop * 42) + '%, ' + zLift.toFixed(1) + 'px) ' +
-        'rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) rotateZ(' + rz.toFixed(2) + 'deg)';
-    }
+    var zLift = peel * 26 + drop * 40;
+    var rx = peel * 7 + drop * 16;
+    var ry = -(peel * 24 + drop * 30);
+    var rz = peel * 9 + drop * 14;
+    ticketTab.style.transform =
+      'translate3d(' + (drop * 74) + '%, ' + (drop * 42) + '%, ' + zLift.toFixed(1) + 'px) ' +
+      'rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) rotateZ(' + rz.toFixed(2) + 'deg)';
     ticketTab.style.opacity = 1 - drop;
   }
 
@@ -256,7 +251,7 @@
   }
   window.addEventListener('scroll', queueSceneUpdate, { passive: true });
   window.addEventListener('pageshow', measureOpening);
-  if (!reduceMotion && matchMedia('(hover: hover)').matches) {
+  if (matchMedia('(hover: hover)').matches) {
     openingStage.addEventListener('pointermove', function (event) {
       if (event.pointerType !== 'mouse' || !(ticketPhase.opacity > 0.15)) return;
       var rect = ticketPlane.getBoundingClientRect();
@@ -301,7 +296,7 @@
       elMinutes.textContent = '00';
       elSeconds.textContent = '00';
       elNote.textContent = '啟航倒數已結束。';
-      clearInterval(countdownTimer);
+      stopCountdown();
       return;
     }
     setCountdownValue(elDays, Math.floor(diff / 86400000));
@@ -309,9 +304,28 @@
     setCountdownValue(elMinutes, Math.floor((diff / 60000) % 60));
     setCountdownValue(elSeconds, Math.floor((diff / 1000) % 60));
   }
+  function startCountdown() {
+    if (countdownTimer || Date.now() >= targetTime) return;
+    countdownTimer = setInterval(updateCountdown, 1000);
+  }
+
+  function stopCountdown() {
+    if (!countdownTimer) return;
+    clearInterval(countdownTimer);
+    countdownTimer = 0;
+  }
+
   updateCountdown();
   document.getElementById('countdown-values').hidden = false;
-  if (Date.now() < targetTime) countdownTimer = setInterval(updateCountdown, 1000);
+  if (!document.hidden) startCountdown();
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      stopCountdown();
+    } else {
+      updateCountdown();
+      startCountdown();
+    }
+  });
 
   var calendarButton = document.getElementById('download-ics-btn');
   calendarButton.hidden = false;

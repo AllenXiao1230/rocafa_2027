@@ -1,4 +1,4 @@
-2026-12-23T01:04+08:00
+2026-12-23T01:36+08:00
 
 # 《越境·寰宇》空軍官校禮儀示範晚會維護交接
 
@@ -6,7 +6,7 @@
 
 ## 本輪變更
 
-晚會改至 **2027 年 3 月 19 日（五）18:00–22:00**，沿用空軍軍官學校、原 Google 表單，官方 IG 更新為 @rocafa_2027。首頁、票券、倒數、行事曆、活動文案及分享圖已同步。所有品牌主視覺、頁首圖示、主題發布圖與分享圖均已透過 Nano Banana 原生改為 2027 年份並移除原本的網頁疊字覆蓋（`.event-mark`）；紀念票券已升級為 Nano Banana 方案 A 深藍星空燙金頭等艙登機證（`ticket-watermark.webp`），搭配香檳金逆光聚光燈、金屬亮邊、3D 透視偏轉與 3D 撕票剝離（CSS/JS `?v=20270319-ticket3d`）。移除藝人區、公告卡片及相關宣傳，新增 [London Airlines](https://www.instagram.com/p/DhK-iPjEgwm/) 旗隊、樂隊雙圖，現有五篇航誌。專案文件集中至 `docs/`，非發佈素材與 2026 歷史檔已整理至 `assets/materials/source/` 與 `assets/archive/`，完整保留發佈白名單 17 檔路徑。
+晚會改至 **2027 年 3 月 19 日（五）18:00–22:00**，沿用空軍軍官學校、原 Google 表單，官方 IG 更新為 @rocafa_2027。首頁、票券、倒數、行事曆、活動文案及分享圖已同步。所有品牌主視覺、頁首圖示、主題發布圖與分享圖均已透過 Nano Banana 原生改為 2027 年份並移除原本的網頁疊字覆蓋（`.event-mark`）；紀念票券已升級為 Nano Banana 方案 A 深藍星空燙金頭等艙登機證（`ticket-watermark.webp`），搭配香檳金逆光聚光燈、金屬亮邊、3D 透視偏轉與 3D 撕票剝離（並依需求保留完整全站轉場與動畫、不受系統減少動態偏好影響）。已完成全站效能、SEO 與介面細節打磨（`?v=20270319-polish`：favicon、字型 preload、`defer`、Event JSON-LD、`color-scheme: dark`、`touch-action`、彈窗 `overscroll-behavior`、safe-area、`translate="no"`、背景分頁倒數節電，以及 `cloudflare/worker.mjs` 安全標頭與 2026 舊網域 301 轉址）。移除藝人區、公告卡片及相關宣傳，新增 [London Airlines](https://www.instagram.com/p/DhK-iPjEgwm/) 旗隊、樂隊雙圖，現有五篇航誌。專案文件集中至 `docs/`，非發佈素材與 2026 歷史檔已整理至 `assets/materials/source/` 與 `assets/archive/`，完整保留發佈白名單 17 檔路徑。
 
 ## 接手順序
 

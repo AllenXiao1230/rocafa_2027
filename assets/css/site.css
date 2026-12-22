@@ -52,8 +52,9 @@
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { overflow-x: clip; }
-html { scroll-behavior: smooth; scroll-padding-top: calc(var(--header-height) + 1rem); }
+html { color-scheme: dark; scroll-behavior: smooth; scroll-padding-top: calc(var(--header-height) + 1rem); }
 [hidden] { display: none !important; }
+:focus { scroll-margin-top: calc(var(--header-height) + 1.25rem); scroll-margin-bottom: 3rem; }
 :focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
 .cream-section :focus-visible { outline-color: var(--bronze); }
 ::selection { background: var(--gold-light); color: var(--bg-deep); }
@@ -81,6 +82,7 @@ body {
 }
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; cursor: pointer; background: none; border: none; color: inherit; }
+a, button, summary, label { touch-action: manipulation; }
 button:disabled { cursor: default; opacity: 0.55; }
 .font-display-en { font-family: var(--font-display); }
 .btn-gold {
@@ -109,7 +111,14 @@ button:disabled { cursor: default; opacity: 0.55; }
 .btn-outline:hover { background: rgb(var(--gold-rgb) / 15%); }
 .btn-gold:active { background: var(--gold-deep); }
 .btn-outline:active, .mobile-toggle:active { background: rgb(var(--gold-rgb) / 24%); }
-.container { --container-gutter: 1.25rem; max-width: 1120px; margin: 0 auto; padding-inline: var(--container-gutter); }
+.container {
+  --container-gutter: 1.25rem;
+  --gutter-start: max(var(--container-gutter), env(safe-area-inset-left, 0px));
+  --gutter-end: max(var(--container-gutter), env(safe-area-inset-right, 0px));
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-inline: var(--gutter-start) var(--gutter-end);
+}
 /* Header */
 .site-header {
   position: sticky; top: 0; z-index: 40;
@@ -220,6 +229,7 @@ main > .cream-section {
   border: 0;
   border-radius: 1rem;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 #info-modal::backdrop { background: var(--backdrop); }
 .dialog-open { overflow: hidden; }
@@ -665,14 +675,6 @@ main > .cream-section {
   mask:
     linear-gradient(var(--paper-mask) 0 0) right / calc(100% - 3.5px) 100% no-repeat,
     radial-gradient(circle at left, transparent 2.8px, var(--paper-mask) 3.2px) left top / 3.5px 13px repeat-y;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tear-ticket-plane {
-    --ticket-rx: 0deg;
-    --ticket-ry: 0deg;
-    --ticket-rz: -2.5deg;
-  }
 }
 
 .tear-ticket-wordmark {
@@ -1268,7 +1270,7 @@ video.journal-media {
     --journal-gap: 0.875rem;
     --journal-inset: clamp(2.25rem, 10.5vw, 4.25rem);
     grid-auto-columns: 100%;
-    margin-inline: calc(-1 * var(--container-gutter));
+    margin-inline: calc(-1 * var(--gutter-start)) calc(-1 * var(--gutter-end));
   }
 }
 

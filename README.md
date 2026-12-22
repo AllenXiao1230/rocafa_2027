@@ -1,21 +1,37 @@
-# 越境·寰宇｜2026 空軍官校禮儀示範晚會
+# 越境·寰宇｜2027 空軍官校禮儀示範晚會
 
-《越境·寰宇》活動網站，收錄晚會資訊、寰宇航誌、航程、報名流程與入場須知。 [正式網站](https://rocafa.2026.studioxuan.qzz.io/) · [官方 Instagram](https://www.instagram.com/rocafa_2026/)
+[正式網站](https://rocafa.2026.studioxuan.qzz.io/) · [主辦方 Instagram](https://www.instagram.com/rocafa_2027/) · [維護交接](HANDOFF.md)
 
-2026 年 11 月 19 日新增 Iceland Airlines 藝人公告，晚會資訊與航程同步列出高爾宣 OSN、黃祝賢儒 AZU、Who Cares 胡凱兒。寰宇航誌目前有五篇貼文，採橫向滑動。手機版的媒體卡置中，左右預覽延伸到螢幕邊緣。 [寰宇航誌](https://rocafa.2026.studioxuan.qzz.io/#journal)
+> **發佈狀態**　2027 年新版對應網站提交 `a2a49fd`。2026-12-22 檢查時，正式站仍為舊版。下方章節連結指向正式站，驗收新版請使用本機預覽。
+
+## 網站內容
+
+首頁列出的晚會時間為 2027 年 3 月 19 日（五） 18:00–22:00（臺灣時間），地點為高雄岡山空軍軍官學校。17:00 開始入場，建議 17:00–17:45 抵達。演出時段和接駁班次仍待主辦方公告。
+
+| 想查的資訊 | 直接前往 |
+| --- | --- |
+| 五篇活動貼文與影片 | [寰宇航誌](https://rocafa.2026.studioxuan.qzz.io/#journal) |
+| 地點、交通、服裝與行事曆 | [晚會資訊](https://rocafa.2026.studioxuan.qzz.io/#info) |
+| 入場、開場、演出與散場 | [晚會航程](https://rocafa.2026.studioxuan.qzz.io/#schedule) |
+| 報名步驟與入場證件 | [報名流程](https://rocafa.2026.studioxuan.qzz.io/#protocol) · [入場須知](https://rocafa.2026.studioxuan.qzz.io/#faq) |
+
+最新航誌 [London Airlines](https://www.instagram.com/p/DhK-iPjEgwm/) 記錄嘉義國際管樂節的雨中演出。開啟航誌後，點選「旗隊」或「樂隊」即可切換照片。
 
 ## 本機預覽
 
-在專案根目錄執行以下指令，開啟 [本機網站](http://127.0.0.1:8000/)。
+在專案根目錄執行下列指令，按 Ctrl+C 可停止。兩個入口均為靜態頁面，無須建置。
 
 ```powershell
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-`index.html` 是首頁，`assets/` 放置樣式、腳本、字型與媒體。網站無須建置。
+- [活動首頁](http://127.0.0.1:8000/) 使用 `index.html` 與 `assets/`。內容和外部連結主要在 HTML，倒數、行事曆與交通彈窗在 `assets/js/site.js`。
+- [勇鷹起飛展示](http://127.0.0.1:8000/ajt-takeoff/dist/) 使用獨立的樣式與腳本。修改展示頁不會更新首頁動畫。
 
-## 文件
+## 維護文件
 
-- [技術手冊](技術手冊.md) 涵蓋架構、動畫、維護、驗收與部署。
-- [初版規格與審查報告](docs/archive/初版規格與審查報告.md) 為歷史紀錄。現行功能、素材和部署方式請查閱技術手冊。
-- [LICENSE](LICENSE) 為專案授權。
+- [全站檢查](docs/全站檢查.md) 記錄實測範圍、風險和修正後的驗收方式。
+- [技術手冊](技術手冊.md) 說明開場時間軸、素材、內容更新與發佈步驟。
+- [部署交接](部署交接.md) 記錄公開版本、來源站參數與排查方式。Git 推送和正式站部署分開進行。
+- [初版企劃](docs/archive/初版規格與審查報告.md) 與 [11 月設計審查](.impeccable/critique/2026-11-10T00-57-27Z__index-html.md) 保留歷史觀察。
+- [專案授權](LICENSE) · [Noto Serif TC 授權](assets/fonts/notoseriftc-OFL.txt) · [Noto Sans TC 授權](assets/fonts/notosanstc-OFL.txt)

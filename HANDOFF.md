@@ -1,4 +1,4 @@
-2026-12-22T23:28+08:00
+2026-12-22T23:36+08:00
 
 # 《越境·寰宇》空軍官校禮儀示範晚會維護交接
 
@@ -10,7 +10,7 @@
 
 ## 接手順序
 
-1. 網站提交 `a2a49fd` 已上線至新伺服器 `100.116.137.46`（`/srv/projects/rocafa_2027/`、`rocafa-origin` 容器）；GitHub 倉庫與伺服器目錄已遷移至 `rocafa_2027`，行事曆 UID 更新為 `rocafa-2027-ball@rocafa.edu.tw`。
+1. 網站提交 `c62ca23`（改期首發 `a2a49fd` 後更新行事曆 UID 與專案命名）已上線至新伺服器 `100.116.137.46`（`/srv/projects/rocafa_2027/`、`rocafa-origin` 容器）；GitHub 倉庫與伺服器目錄已遷移至 `rocafa_2027`，行事曆 UID 更新為 `rocafa-2027-ball@rocafa.edu.tw`。
 2. 網域 `rocafa.2027.studioxuan.qzz.io` 尚未建立 DNS，暫維持 `rocafa.2026.studioxuan.qzz.io`。另 Cloudflare 邊緣仍快取了三個無參數舊回應（`ball-share-2027.jpg` 為 404 負快取，`artist-lineup.jpg` 與 `ball-share.jpg` 為舊 200），詳見[部署交接](部署交接.md)。
 3. 參考[全站檢查](docs/全站檢查.md)，複核表單、接駁、報名截止與節目時間。表單仍含節日文案，需由主辦方核對，未送出測試資料。已下載舊行事曆的訪客需重新匯入並確認日期。
 4. 開場後倒數會歸零，報名按鈕仍可使用。截止後的按鈕狀態與活動結束文案需另行決定。

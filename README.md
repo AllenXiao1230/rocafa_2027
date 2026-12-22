@@ -2,7 +2,7 @@
 
 [正式網站](https://rocafa.2026.studioxuan.qzz.io/) · [主辦方 Instagram](https://www.instagram.com/rocafa_2027/) · [維護交接](HANDOFF.md)
 
-> **發佈狀態**　2027 年新版（`a2a49fd`）已於 2026-12-22 上線至正式站並通過來源站 17 檔逐位元組驗證；若社群分享預覽尚未更新，請見[部署交接](部署交接.md)清理 Cloudflare 邊緣快取。
+> **發佈狀態**　2027 年新版（網站提交 `c62ca23`）已於 2026-12-22 上線至正式站並通過來源站 17 檔逐位元組驗證；若社群分享預覽尚未更新，請見[部署交接](部署交接.md)清理 Cloudflare 邊緣快取。
 
 ## 網站內容
 
@@ -32,6 +32,6 @@ python -m http.server 8000 --bind 127.0.0.1
 
 - [全站檢查](docs/全站檢查.md) 記錄實測範圍、風險和修正後的驗收方式。
 - [技術手冊](技術手冊.md) 說明開場時間軸、素材、內容更新與發佈步驟。
-- [部署交接](部署交接.md) 記錄公開版本、來源站參數與排查方式。Git 推送和正式站部署分開進行。
+- [部署交接](部署交接.md) 記錄公開版本、來源站參數與排查方式。伺服器已啟用 `rocafa-autopull.timer` 每 2 分鐘自動同步 `origin/main` 並依白名單部署公開檔案。
 - [初版企劃](docs/archive/初版規格與審查報告.md) 與 [11 月設計審查](.impeccable/critique/2026-11-10T00-57-27Z__index-html.md) 保留歷史觀察。
 - [專案授權](LICENSE) · [Noto Serif TC 授權](assets/fonts/notoseriftc-OFL.txt) · [Noto Sans TC 授權](assets/fonts/notosanstc-OFL.txt)

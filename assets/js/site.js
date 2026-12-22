@@ -306,7 +306,7 @@
     });
   }
 
-  connectDialog('open-kv-modal-btn', 'ROCAFA 2027', '《越境·寰宇》主視覺', '<span class="modal-key-visual event-mark"><img src="assets/materials/brand/hero-watermark.webp" width="768" height="768" alt="金色星軌環繞地球與共舞的身影"><span aria-hidden="true">2027</span></span><p>午夜深藍星河與香檳金星軌環繞共舞的身影，呼應《越境·寰宇》的晚會主題。</p>');
+  connectDialog('open-kv-modal-btn', 'ROCAFA 2027', '《越境·寰宇》主視覺', '<img class="modal-key-visual" src="assets/materials/brand/hero-watermark.webp?v=20270319-logo" width="768" height="768" alt="金色星軌環繞地球與共舞的身影"><p>午夜深藍星河與香檳金星軌環繞共舞的身影，呼應《越境·寰宇》的晚會主題。</p>');
   connectDialog('open-transit-modal-btn', 'ROCAFA 2027', '交通方式與接駁說明', '<p><strong>大會接駁專車</strong>：填表時選擇接駁車，當日於高雄捷運紅線 R24 岡山高醫站搭車。詳細班次以官方公告為準。</p><p><strong>自行前往</strong>：導航至高雄市岡山區介壽西路 1 號（空軍軍官學校）。入場請出示法定身分證件正本。</p>');
 
   closeModalBtn.addEventListener('click', function () { modal.close(); });

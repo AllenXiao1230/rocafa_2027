@@ -1,4 +1,4 @@
-2026-12-22T23:49+08:00
+2026-12-22T23:59+08:00
 
 # 《越境·寰宇》空軍官校禮儀示範晚會維護交接
 
@@ -6,12 +6,12 @@
 
 ## 本輪變更
 
-晚會改至 **2027 年 3 月 19 日（五）18:00–22:00**，沿用空軍軍官學校、原 Google 表單，官方 IG 更新為 @rocafa_2027。首頁、票券、倒數、行事曆、活動文案及分享圖已同步。移除藝人區、公告卡片及相關宣傳，新增 [London Airlines](https://www.instagram.com/p/DhK-iPjEgwm/) 旗隊、樂隊雙圖，現有五篇航誌。舊海報保存在素材庫，發佈清單已排除。
+晚會改至 **2027 年 3 月 19 日（五）18:00–22:00**，沿用空軍軍官學校、原 Google 表單，官方 IG 更新為 @rocafa_2027。首頁、票券、倒數、行事曆、活動文案及分享圖已同步。所有品牌主視覺、票券線稿、頁首圖示、主題發布圖與分享圖均已透過 Nano Banana 原生改為 2027 年份，並移除原本的網頁疊字覆蓋（`.event-mark`），資源版本參數更新為 `?v=20270319-logo`。移除藝人區、公告卡片及相關宣傳，新增 [London Airlines](https://www.instagram.com/p/DhK-iPjEgwm/) 旗隊、樂隊雙圖，現有五篇航誌。專案文件集中至 `docs/`，非發佈素材與 2026 歷史檔已整理至 `assets/materials/source/` 與 `assets/archive/`，完整保留發佈白名單 17 檔路徑。
 
 ## 接手順序
 
 1. 2027 新版已上線至新伺服器 `100.116.137.46`（`/srv/projects/rocafa_2027/`、`rocafa-origin` 容器）；GitHub 倉庫、伺服器目錄、Homepage 監控與正式網域均已遷移至 `rocafa_2027`／`rocafa.2027.studioxuan.qzz.io`，行事曆 UID 更新為 `rocafa-2027-ball@rocafa.edu.tw`。
-2. Cloudflare Worker `rocafa-2026` 已綁定自訂網域 `rocafa.2027.studioxuan.qzz.io`（TLS 憑證已生效），並已完成舊邊緣快取清理（`ball-share-2027.jpg` 回傳 200，`artist-lineup.jpg` 與 `ball-share.jpg` 回傳 404）；舊網域 `rocafa.2026.studioxuan.qzz.io` 暫併行保留，可視需要改為 301 轉址，詳見[部署交接](部署交接.md)。
+2. Cloudflare Worker `rocafa-2026` 已綁定自訂網域 `rocafa.2027.studioxuan.qzz.io`（TLS 憑證已生效），並已完成舊邊緣快取清理（`ball-share-2027.jpg` 回傳 200，`artist-lineup.jpg` 與 `ball-share.jpg` 回傳 404）；舊網域 `rocafa.2026.studioxuan.qzz.io` 暫併行保留，可視需要改為 301 轉址，詳見[部署交接](docs/部署交接.md)。
 3. 參考[全站檢查](docs/全站檢查.md)，複核表單、接駁、報名截止與節目時間。表單仍含節日文案，需由主辦方核對，未送出測試資料。已下載舊行事曆的訪客需重新匯入並確認日期。
 4. 開場後倒數會歸零，報名按鈕仍可使用。截止後的按鈕狀態與活動結束文案需另行決定。
 

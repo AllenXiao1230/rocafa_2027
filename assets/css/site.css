@@ -118,7 +118,7 @@ button:disabled { cursor: default; opacity: 0.55; }
 .header-inner { min-height: 4rem; display: flex; align-items: center; gap: 1.5rem; }
 .header-actions { display: flex; align-items: center; gap: 0.5rem; }
 .brand-link { display: flex; align-items: center; gap: 0.75rem; }
-.brand-emblem { flex: 0 0 36px; }
+.brand-emblem { display: block; flex: 0 0 36px; width: 36px; height: 36px; }
 .desktop-nav { display: flex; align-items: center; gap: 1.5rem; margin-inline-start: auto; font-size: 0.875rem; color: var(--text-secondary); }
 .desktop-nav a:not(.btn-gold):hover { color: var(--gold); }
 .mobile-toggle { display: none; padding: 0.5rem; border-radius: 0.5rem; border: 1px solid rgb(var(--gold-rgb) / 30%); color: var(--gold); }
@@ -316,25 +316,6 @@ main > .cream-section {
   place-items: center;
   padding-block: clamp(2rem, 7svh, 5rem);
 }
-
-.event-mark {
-  display: block;
-  position: relative;
-  container-type: inline-size;
-  aspect-ratio: 1;
-}
-.event-mark img { display: block; width: 100%; height: auto; }
-.event-mark > span {
-  position: absolute;
-  inset: 82% 42% 11.6% 42%;
-  display: grid;
-  place-items: center;
-  background: #030309;
-  color: #f9ebca;
-  font: bold 5cqw/1 Georgia, serif;
-  letter-spacing: 0.25cqw;
-}
-.tear-ticket-art > span { background: var(--paper-ivory); color: var(--bg-deep); }
 
 .hero-orbit {
   position: absolute;
@@ -1103,6 +1084,7 @@ video.journal-media {
 .modal-key-visual {
   display: block;
   width: min(100%, 50svh);
+  height: auto;
   margin: 0 auto 0.75rem;
   border-radius: 0.5rem;
 }

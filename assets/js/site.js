@@ -225,7 +225,7 @@
       'VERSION:2.0',
       'PRODID:-//ROCAFA 2027//Beyond Borders Ball//ZH',
       'BEGIN:VEVENT',
-      'UID:rocafa-2026-ball@rocafa.edu.tw',
+      'UID:rocafa-2027-ball@rocafa.edu.tw',
       'DTSTAMP:20261222T150000Z',
       'SEQUENCE:1',
       'DTSTART:20270319T100000Z',

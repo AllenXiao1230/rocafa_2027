@@ -181,7 +181,7 @@
   window.addEventListener('scroll', queueSceneUpdate, { passive: true });
   window.addEventListener('pageshow', measureOpening);
 
-  var targetTime = new Date('2026-12-24T18:00:00+08:00').getTime();
+  var targetTime = new Date(document.querySelector('.hero-details time').dateTime).getTime();
   var elDays = document.getElementById('cd-days');
   var elHours = document.getElementById('cd-hours');
   var elMinutes = document.getElementById('cd-minutes');
@@ -223,15 +223,16 @@
     var icsLines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//ROCAFA 2026//Beyond Borders Ball//ZH',
+      'PRODID:-//ROCAFA 2027//Beyond Borders Ball//ZH',
       'BEGIN:VEVENT',
       'UID:rocafa-2026-ball@rocafa.edu.tw',
-      'DTSTAMP:20261109T000000Z',
-      'DTSTART:20261224T100000Z',
-      'DTEND:20261224T140000Z',
-      'SUMMARY:2026空軍官校禮儀示範晚會《越境·寰宇》',
+      'DTSTAMP:20261222T150000Z',
+      'SEQUENCE:1',
+      'DTSTART:20270319T100000Z',
+      'DTEND:20270319T140000Z',
+      'SUMMARY:2027 空軍官校禮儀示範晚會《越境·寰宇》',
       'LOCATION:空軍軍官學校（高雄市岡山區介壽西路1號）',
-      'DESCRIPTION:主題：《越境·寰宇》\\n時間：2026年12月24日 18:00-22:00\\n服裝規範：正裝、晚禮服或典雅洋裝（禁拖鞋/短褲）',
+      'DESCRIPTION:空軍官校禮儀示範晚會《越境·寰宇》\\n時間：2027年3月19日 18:00-22:00\\n服裝規範：正裝、晚禮服或典雅洋裝（禁拖鞋/涼鞋/短褲）',
       'END:VEVENT',
       'END:VCALENDAR',
       ''
@@ -240,7 +241,7 @@
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
-    a.download = 'ROCAFA_2026_Ball_1224.ics';
+    a.download = 'ROCAFA_2027_Ball_0319.ics';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -305,8 +306,8 @@
     });
   }
 
-  connectDialog('open-kv-modal-btn', 'ROCAFA 2026', '《越境·寰宇》主視覺', '<img class="modal-key-visual" src="assets/materials/journal/theme-announcement.jpg" width="1080" height="1080" alt="金色星軌環繞地球與共舞的身影"><p>午夜深藍星河與香檳金星軌環繞共舞的身影，呼應跨越天際、相聚平安夜的晚會主題。</p>');
-  connectDialog('open-transit-modal-btn', 'ROCAFA 2026', '交通方式與接駁說明', '<p><strong>大會接駁專車</strong>：填表時選擇接駁車，當日於高雄捷運紅線 R24 岡山高醫站搭車。詳細班次以官方公告為準。</p><p><strong>自行前往</strong>：導航至高雄市岡山區介壽西路 1 號（空軍軍官學校）。入場請出示法定身分證件正本。</p>');
+  connectDialog('open-kv-modal-btn', 'ROCAFA 2027', '《越境·寰宇》主視覺', '<span class="modal-key-visual event-mark"><img src="assets/materials/brand/hero-watermark.webp" width="768" height="768" alt="金色星軌環繞地球與共舞的身影"><span aria-hidden="true">2027</span></span><p>午夜深藍星河與香檳金星軌環繞共舞的身影，呼應《越境·寰宇》的晚會主題。</p>');
+  connectDialog('open-transit-modal-btn', 'ROCAFA 2027', '交通方式與接駁說明', '<p><strong>大會接駁專車</strong>：填表時選擇接駁車，當日於高雄捷運紅線 R24 岡山高醫站搭車。詳細班次以官方公告為準。</p><p><strong>自行前往</strong>：導航至高雄市岡山區介壽西路 1 號（空軍軍官學校）。入場請出示法定身分證件正本。</p>');
 
   closeModalBtn.addEventListener('click', function () { modal.close(); });
   modalOkBtn.addEventListener('click', function () { modal.close(); });
@@ -352,14 +353,13 @@
   });
   journalList.addEventListener('scroll', updateJournalControls, { passive: true });
   window.addEventListener('resize', updateJournalControls);
-  if (journalList.children.length >= 4) journalList.scrollLeft = journalCardStep();
   updateJournalControls();
 
   if ('IntersectionObserver' in window) {
     var entranceTargets = document.querySelectorAll([
       '.ticket-star-trails',
       '.section-heading > *',
-      '#info .card', '.artist-lineup > *', '.journal-entry',
+      '#info .card', '.journal-entry',
       '.schedule-entry', '.protocol-steps > .card',
       '.faq-item', '.footer-inner > *'
     ].join(','));

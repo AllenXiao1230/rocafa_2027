@@ -1,8 +1,8 @@
 # 越境·寰宇｜2027 空軍官校禮儀示範晚會
 
-[正式網站](https://rocafa.2026.studioxuan.qzz.io/) · [主辦方 Instagram](https://www.instagram.com/rocafa_2027/) · [維護交接](HANDOFF.md)
+[正式網站](https://rocafa.2027.studioxuan.qzz.io/) · [主辦方 Instagram](https://www.instagram.com/rocafa_2027/) · [維護交接](HANDOFF.md)
 
-> **發佈狀態**　2027 年新版（網站提交 `c62ca23`）已於 2026-12-22 上線至正式站並通過來源站 17 檔逐位元組驗證；若社群分享預覽尚未更新，請見[部署交接](部署交接.md)清理 Cloudflare 邊緣快取。
+> **發佈狀態**　2027 年新版已於 2026-12-22 上線至正式網域 `https://rocafa.2027.studioxuan.qzz.io/`，來源站與公開站 17 檔均通過逐位元組驗證，Cloudflare 邊緣快取亦已清理完成；詳細維運紀錄見[部署交接](部署交接.md)。
 
 ## 網站內容
 
@@ -10,10 +10,10 @@
 
 | 想查的資訊 | 直接前往 |
 | --- | --- |
-| 五篇活動貼文與影片 | [寰宇航誌](https://rocafa.2026.studioxuan.qzz.io/#journal) |
-| 地點、交通、服裝與行事曆 | [晚會資訊](https://rocafa.2026.studioxuan.qzz.io/#info) |
-| 入場、開場、演出與散場 | [晚會航程](https://rocafa.2026.studioxuan.qzz.io/#schedule) |
-| 報名步驟與入場證件 | [報名流程](https://rocafa.2026.studioxuan.qzz.io/#protocol) · [入場須知](https://rocafa.2026.studioxuan.qzz.io/#faq) |
+| 五篇活動貼文與影片 | [寰宇航誌](https://rocafa.2027.studioxuan.qzz.io/#journal) |
+| 地點、交通、服裝與行事曆 | [晚會資訊](https://rocafa.2027.studioxuan.qzz.io/#info) |
+| 入場、開場、演出與散場 | [晚會航程](https://rocafa.2027.studioxuan.qzz.io/#schedule) |
+| 報名步驟與入場證件 | [報名流程](https://rocafa.2027.studioxuan.qzz.io/#protocol) · [入場須知](https://rocafa.2027.studioxuan.qzz.io/#faq) |
 
 最新航誌 [London Airlines](https://www.instagram.com/p/DhK-iPjEgwm/) 記錄嘉義國際管樂節的雨中演出。開啟航誌後，點選「旗隊」或「樂隊」即可切換照片。
 

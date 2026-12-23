@@ -547,6 +547,59 @@
   var sensorDismissBtn = document.getElementById('sensor-dismiss-btn');
   var closeSensorModalBtn = document.getElementById('close-sensor-modal-btn');
 
+  var _supportsDispTrans;
+  function canTransitionDisplay() {
+    if (_supportsDispTrans !== undefined) return _supportsDispTrans;
+    if (!window.CSS || !window.CSS.supports || !window.CSS.supports('transition-behavior', 'allow-discrete') || !document.body) {
+      return false;
+    }
+    var probe = document.createElement('div');
+    probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = 'none';
+    _supportsDispTrans = getComputedStyle(probe).display === 'block';
+    probe.remove();
+    return _supportsDispTrans;
+  }
+
+  function closeDialogAnimated(dialogEl) {
+    if (!dialogEl || !dialogEl.open) return;
+    var nativeExit = window.CSS && window.CSS.supports && window.CSS.supports('overlay', 'auto') && canTransitionDisplay();
+    if (nativeExit || typeof dialogEl.getAnimations !== 'function') {
+      dialogEl.close();
+      return;
+    }
+    if (dialogEl.hasAttribute('data-closing')) return;
+    dialogEl.setAttribute('data-closing', '');
+    var anims = dialogEl.getAnimations({ subtree: true });
+    if (!anims.length) {
+      dialogEl.removeAttribute('data-closing');
+      dialogEl.close();
+      return;
+    }
+    Promise.race([
+      Promise.all(anims.map(function (a) { return a.finished.catch(function () {}); })),
+      new Promise(function (resolve) { setTimeout(resolve, 400); })
+    ]).then(function () {
+      if (!dialogEl.hasAttribute('data-closing')) return;
+      dialogEl.removeAttribute('data-closing');
+      if (dialogEl.open) dialogEl.close();
+    });
+  }
+
+  function bindBackdropDismissFallback(dialogEl, onDismiss) {
+    if ('closedBy' in HTMLDialogElement.prototype) return;
+    dialogEl.addEventListener('click', function (event) {
+      if (event.target !== dialogEl) return;
+      var rect = dialogEl.getBoundingClientRect();
+      var inside = rect.top <= event.clientY && event.clientY <= rect.top + rect.height &&
+        rect.left <= event.clientX && event.clientX <= rect.left + rect.width;
+      if (inside) return;
+      onDismiss();
+    });
+  }
+
   function setupSensorModal() {
     if (!sensorModal) return;
     var dismissKey = 'rocafa-sensor-dismissed';
@@ -555,7 +608,7 @@
     };
     var closeSensorModal = function (rememberDismiss) {
       if (rememberDismiss) markDismissed();
-      if (sensorModal.open) sensorModal.close();
+      closeDialogAnimated(sensorModal);
     };
 
     if (sensorAllowBtn) {
@@ -588,11 +641,10 @@
     if (closeSensorModalBtn) {
       closeSensorModalBtn.addEventListener('click', function () { closeSensorModal(true); });
     }
-    sensorModal.addEventListener('click', function (event) {
-      if (event.target === sensorModal) closeSensorModal(true);
-    });
-    sensorModal.addEventListener('cancel', function () {
-      markDismissed();
+    bindBackdropDismissFallback(sensorModal, function () { closeSensorModal(true); });
+    sensorModal.addEventListener('cancel', function (event) {
+      event.preventDefault();
+      closeSensorModal(true);
     });
     sensorModal.addEventListener('keydown', function (event) {
       if (event.key !== 'Tab') return;
@@ -610,11 +662,6 @@
         first.focus();
       }
     });
-    sensorModal.addEventListener('close', function () {
-      if (!document.getElementById('info-modal').open) {
-        document.body.classList.remove('dialog-open');
-      }
-    });
 
     // Listen briefly in case permission was already granted for this origin.
     var alreadyGranted = false;
@@ -623,7 +670,7 @@
         alreadyGranted = true;
         window.removeEventListener('deviceorientation', probeOrientation);
         startOrientationSensor();
-        if (sensorModal.open) sensorModal.close();
+        closeDialogAnimated(sensorModal);
       }
     };
     window.addEventListener('deviceorientation', probeOrientation, { passive: true });
@@ -634,8 +681,8 @@
       setTimeout(function () {
         window.removeEventListener('deviceorientation', probeOrientation);
         if (alreadyGranted || sensorActive || sensorModal.open || document.getElementById('info-modal').open) return;
+        sensorModal.removeAttribute('data-closing');
         sensorModal.showModal();
-        document.body.classList.add('dialog-open');
       }, 360);
     }
   }
@@ -881,18 +928,20 @@
       modalSubtitle.textContent = subtitle;
       modalTitle.textContent = title;
       modalBody.innerHTML = content;
+      modal.removeAttribute('data-closing');
       modal.showModal();
-      document.body.classList.add('dialog-open');
     });
   }
 
   connectDialog('open-kv-modal-btn', 'ROCAFA 2027', '《越境·寰宇》主視覺', '<img class="modal-key-visual" src="assets/materials/brand/hero-watermark.webp?v=20270319-logo" width="768" height="768" alt="金色星軌環繞地球與共舞的身影"><p>午夜深藍星河與香檳金星軌環繞共舞的身影，呼應《越境·寰宇》的晚會主題。</p>');
   connectDialog('open-transit-modal-btn', 'ROCAFA 2027', '交通方式與接駁說明', '<p><strong>大會接駁專車</strong>：填表時選擇接駁車，當日於高雄捷運紅線 R24 岡山高醫站搭車。詳細班次以官方公告為準。</p><p><strong>自行前往</strong>：導航至高雄市岡山區介壽西路 1 號（空軍軍官學校）。入場請出示法定身分證件正本。</p><div class="modal-map-links"><a class="btn-outline" href="https://www.google.com/maps/search/?api=1&query=%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%A9%BA%E8%BB%8D%E8%BB%8D%E5%AE%98%E5%AD%B8%E6%A0%A1" target="_blank" rel="noopener noreferrer">開啟空軍官校地圖</a><a class="btn-outline" href="https://www.google.com/maps/search/?api=1&query=%E9%AB%98%E9%9B%84%E6%8D%B7%E9%81%8B%E5%B2%A1%E5%B1%B1%E9%AB%98%E9%86%AB%E7%AB%99" target="_blank" rel="noopener noreferrer">開啟岡山高醫站（R24）地圖</a></div>');
 
-  closeModalBtn.addEventListener('click', function () { modal.close(); });
-  modalOkBtn.addEventListener('click', function () { modal.close(); });
-  modal.addEventListener('click', function (event) {
-    if (event.target === modal) modal.close();
+  closeModalBtn.addEventListener('click', function () { closeDialogAnimated(modal); });
+  modalOkBtn.addEventListener('click', function () { closeDialogAnimated(modal); });
+  bindBackdropDismissFallback(modal, function () { closeDialogAnimated(modal); });
+  modal.addEventListener('cancel', function (event) {
+    event.preventDefault();
+    closeDialogAnimated(modal);
   });
   modal.addEventListener('keydown', function (event) {
     if (event.key !== 'Tab') return;
@@ -912,7 +961,6 @@
   });
   modal.addEventListener('close', function () {
     modal.classList.remove('is-lightbox');
-    document.body.classList.remove('dialog-open');
     if (modalOpener && typeof modalOpener.focus === 'function') {
       modalOpener.focus({ preventScroll: true });
     }
@@ -999,8 +1047,8 @@
           modalBody.appendChild(wrap);
         }
 
+        modal.removeAttribute('data-closing');
         modal.showModal();
-        document.body.classList.add('dialog-open');
       };
       img.addEventListener('click', openLightbox);
       img.addEventListener('keydown', function (event) {

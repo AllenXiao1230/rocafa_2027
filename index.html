@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
   <title>越境·寰宇｜2027 空軍官校禮儀示範晚會 ROCAFA Annual Ball</title>
   <meta name="description" content="2027 空軍官校禮儀示範晚會《越境·寰宇》。3 月 19 日，相約高雄岡山空軍軍官學校。查看晚會資訊、入場須知與報名流程。" />
   <meta name="theme-color" content="#080f1d" />
@@ -22,7 +23,7 @@
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/notoseriftc-site.woff2?v=20270319-v2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cormorant-garamond-italic-site.woff2?v=20270319-opt" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cormorant-garamond-site.woff2?v=20270319-opt" crossorigin />
-  <link rel="stylesheet" href="assets/css/site.css?v=20270319-v3" />
+  <link rel="stylesheet" href="assets/css/site.css?v=20270319-v4" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -495,10 +496,10 @@
     </section>
 
     <!-- 8. Warm Cream FAQ Accordion Section -->
-    <section id="faq" class="cream-section">
+    <section id="faq" class="cream-section" aria-labelledby="faq-heading">
       <div class="container">
         <div class="section-heading">
-          <h2 class="section-title">入場須知與常見問題</h2>
+          <h2 id="faq-heading" class="section-title">入場須知與常見問題</h2>
         </div>
 
         <div id="faq-accordion">
@@ -582,7 +583,7 @@
   </footer>
 
   <!-- Modal -->
-  <dialog id="info-modal" aria-labelledby="modal-title">
+  <dialog id="info-modal" closedby="any" aria-labelledby="modal-title">
     <div class="modal-panel">
       <div class="modal-heading">
         <div>
@@ -599,7 +600,7 @@
   </dialog>
 
   <!-- Mobile Sensor Permission Modal (iOS 13+ only) -->
-  <dialog id="sensor-modal" aria-labelledby="sensor-modal-title">
+  <dialog id="sensor-modal" closedby="any" aria-labelledby="sensor-modal-title">
     <div class="modal-panel sensor-modal-panel">
       <div class="modal-heading">
         <div>
@@ -618,6 +619,6 @@
     </div>
   </dialog>
 
-  <script src="assets/js/site.js?v=20270319-v3" data-ajt-src="assets/js/ajt-scene.js?v=20270319-ajt-b" defer></script>
+  <script src="assets/js/site.js?v=20270319-v4" data-ajt-src="assets/js/ajt-scene.js?v=20270319-ajt-b" defer></script>
 </body>
 </html>

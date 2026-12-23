@@ -703,6 +703,61 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       { i0: 3, i1: 0, style: 'primary' }
     ], theme.ajtWhiteSide, -0.04);
 
+    // 1B. PLAN B AIRFRAME DETAILS: Side Air Intakes, Dorsal Blade Antenna & Nose Pitot Probe
+    [-1, 1].forEach(side => {
+      // Sculpted lateral intake fairing + splitter plate under LERX (z = 0.85..2.38)
+      const intakeRings = [
+        [
+          { x: side * 0.80, y:  0.14, z: 0.90 },
+          { x: side * 1.00, y:  0.10, z: 0.90 },
+          { x: side * 1.02, y: -0.14, z: 0.90 },
+          { x: side * 0.78, y: -0.22, z: 0.90 }
+        ],
+        [
+          { x: side * 0.76, y:  0.15, z: 1.75 },
+          { x: side * 0.99, y:  0.11, z: 1.75 },
+          { x: side * 0.98, y: -0.15, z: 1.75 },
+          { x: side * 0.74, y: -0.22, z: 1.75 }
+        ],
+        [
+          { x: side * 0.72, y:  0.14, z: 2.38 },
+          { x: side * 0.92, y:  0.10, z: 2.28 },
+          { x: side * 0.90, y: -0.13, z: 2.24 },
+          { x: side * 0.70, y: -0.20, z: 2.34 }
+        ]
+      ];
+      const orderedIntake = side > 0 ? intakeRings : intakeRings.map(r => r.slice().reverse());
+      emitLoftedSurface(orderedIntake, {
+        closedRing: true,
+        capStart: false,
+        capEnd: true,
+        capEndColor: '#0b1220',
+        colorFn: (_, i) => (i === 0 ? theme.ajtWhiteSide : i === 1 ? theme.ajtBlueDark : theme.ajtBellyGray),
+        ringCreases: { 0: 'detail', 1: 'detail', 2: 'primary' },
+        longitudinalCreases: { 0: 'secondary', 1: 'primary', 2: 'secondary' },
+        depthBias: -0.02
+      });
+    });
+
+    // Dorsal UHF/VHF Blade Antenna behind canopy
+    emitFace([
+      { x: 0, y: 0.67, z: -0.58 },
+      { x: 0, y: 0.65, z: -0.96 },
+      { x: 0, y: 0.90, z: -1.04 },
+      { x: 0, y: 0.92, z: -0.80 }
+    ], [
+      { i0: 0, i1: 1, style: 'secondary' },
+      { i0: 1, i1: 2, style: 'primary' },
+      { i0: 2, i1: 3, style: 'primary' },
+      { i0: 3, i1: 0, style: 'primary' }
+    ], theme.ajtBlueDark, -0.03);
+
+    // Metallic Nose Pitot Probe
+    emitPolyline3D([
+      { x: 0, y: 0.0, z: 9.12 },
+      { x: 0, y: 0.0, z: 9.74 }
+    ], 'secondary', false, -0.02);
+
     // -----------------------------------------------------------------------
     // 2. TWIN F124 TURBOFAN EXHAUST NOZZLES (Metallic Gunmetal + Glowing Core)
     // -----------------------------------------------------------------------
@@ -1042,17 +1097,60 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       }
     });
 
+    // 5B. Vertical Fin-Tip RWR Bullet Pod (Authentic T-5 Brave Eagle tail fairing)
+    const rwrStations = [
+      { z: -3.74, r: 0.014 },
+      { z: -3.64, r: 0.044 },
+      { z: -3.16, r: 0.046 },
+      { z: -2.96, r: 0.012 }
+    ];
+    const rwrRings = rwrStations.map(st => {
+      const pts = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        pts.push({ x: Math.sin(a) * st.r, y: 2.665 + Math.cos(a) * st.r * 1.1, z: st.z });
+      }
+      return pts;
+    });
+    emitLoftedSurface(rwrRings, {
+      closedRing: true,
+      capStart: true,
+      capEnd: true,
+      capStartColor: theme.ajtRadome,
+      capEndColor: theme.ajtRadome,
+      colorFn: (s) => (s === 0 || s === 2 ? theme.ajtRadome : theme.ajtBlueDark),
+      ringCreases: { 0: 'primary', 3: 'primary' },
+      depthBias: -0.04
+    });
+
     // -----------------------------------------------------------------------
     // 6. WIDE-TRACK FUSELAGE-SPONSON TRICYCLE LANDING GEAR
-    // Authentic T-5 / F-CK-1 outward-angled main gear struts + dark tires & alloy hubs
+    // Authentic T-5 / F-CK-1 outward-angled main gear oleo struts + dark tires & alloy hubs
     // -----------------------------------------------------------------------
     if (gear > 0.04) {
       const foldAngle = (1 - gear) * (Math.PI * 0.48);
       const cosG = Math.cos(foldAngle);
       const sinG = Math.sin(foldAngle);
 
+      const emitOleoCylinder = (pTop, pBot, radius, color, depthBias = 0) => {
+        const dx = pBot.x - pTop.x;
+        const dy = pBot.y - pTop.y;
+        const len2 = Math.hypot(dx, dy) || 1;
+        const px = -dy / len2 * radius;
+        const py =  dx / len2 * radius;
+        emitFace([
+          { x: pTop.x - px, y: pTop.y - py, z: pTop.z },
+          { x: pTop.x + px, y: pTop.y + py, z: pTop.z },
+          { x: pBot.x + px, y: pBot.y + py, z: pBot.z },
+          { x: pBot.x - px, y: pBot.y - py, z: pBot.z }
+        ], [
+          { i0: 1, i1: 2, style: 'primary' },
+          { i0: 3, i1: 0, style: 'primary' }
+        ], color, depthBias);
+      };
+
       [-1, 1].forEach(side => {
-        // Main gear attaches at fuselage sponson (x = ±0.82) and angles outward to wide track (x = ±1.36)
+        // Main gear attaches at fuselage sponson (x = ±0.84) and angles outward to wide track
         const attachX = side * 0.84;
         const attachY = -0.26;
         const attachZ = -0.62;
@@ -1061,17 +1159,21 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
         const axleY = attachY - 0.88 * cosG;
         const axleZ = attachZ;
 
-        // Subdivided Main Strut & Diagonal Drag Brace
-        const strutPts = [];
-        for (let k = 0; k <= 6; k++) {
-          const t = k / 6;
-          strutPts.push({
-            x: lerp(attachX, axleX, t),
-            y: lerp(attachY, axleY, t),
-            z: attachZ
-          });
-        }
-        emitPolyline3D(strutPts, 'primary', false, 0);
+        const midX = lerp(attachX, axleX, 0.58);
+        const midY = lerp(attachY, axleY, 0.58);
+
+        // Volumetric white upper housing + chrome-silver lower oleo piston
+        emitOleoCylinder({ x: attachX, y: attachY, z: attachZ }, { x: midX, y: midY, z: attachZ }, 0.042, theme.ajtWhiteTop, 0);
+        emitOleoCylinder({ x: midX, y: midY, z: attachZ }, { x: axleX, y: axleY, z: attachZ }, 0.028, theme.ajtHub, -0.01);
+
+        // Torque-link scissor + diagonal drag brace
+        const kneeX = lerp(midX, axleX, 0.48) - side * 0.05 * cosG;
+        const kneeY = lerp(midY, axleY, 0.48);
+        emitPolyline3D([
+          { x: midX, y: midY, z: attachZ - 0.03 },
+          { x: kneeX, y: kneeY, z: attachZ - 0.13 },
+          { x: axleX, y: axleY, z: attachZ - 0.03 }
+        ], 'secondary', false, -0.01);
 
         const bracePts = [];
         for (let k = 0; k <= 4; k++) {
@@ -1213,12 +1315,33 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
   }
 
   // =========================================================================
+  // Deterministic Starfield & Distant Gangshan (Dagangshan) Horizon Profile
+  // =========================================================================
+  const STARS = Array.from({ length: 112 }, (_, idx) => {
+    const s1 = Math.sin(idx * 127.1 + 311.7) * 43758.5453;
+    const s2 = Math.sin(idx * 269.5 + 183.3) * 43758.5453;
+    const s3 = Math.sin(idx * 419.2 +  74.9) * 43758.5453;
+    const rx = s1 - Math.floor(s1);
+    const ry = s2 - Math.floor(s2);
+    const rb = s3 - Math.floor(s3);
+    const tint = idx % 5 === 0 ? [246, 224, 184] : idx % 3 === 0 ? [204, 226, 255] : [238, 244, 255];
+    return {
+      u: rx,                           // Horizontal sky coordinate [0..1]
+      v: Math.pow(ry, 1.18) * 0.84,    // Vertical sky fraction above horizon
+      size: 0.55 + Math.pow(rb, 2.2) * 1.35,
+      alpha: 0.22 + rb * 0.58,
+      tint
+    };
+  });
+
+  // =========================================================================
   // Main Canvas Render Pipeline
   // =========================================================================
   const ctx = canvas.getContext('2d');
   const exhaust = exhaustCanvas.getContext('2d');
   let nozzleProjections = [];
   let lightProjections = null;
+  let exhaustGroundReflect = null;
 
   function drawRadialGlow(targetCtx, x, y, coreR, haloR, coreColor, midColor, outerColor, alpha) {
     if (alpha <= 0.01) return;
@@ -1270,72 +1393,218 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
     exhaust.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     exhaust.globalCompositeOperation = 'screen';
 
+    // Layer 0: Soft 360°-faded Runway Exhaust Reflection during ground roll & low liftoff
+    if (power > 0.05 && exhaustGroundReflect) {
+      const { near, far, fade, radiusPx } = exhaustGroundReflect;
+      const flicker = 0.89 + 0.11 * Math.sin(now * 0.031);
+      const rdx = far.sx - near.sx;
+      const rdy = far.sy - near.sy;
+      const rLen = Math.hypot(rdx, rdy);
+      if (rLen > 4) {
+        const rx = rLen * 0.62;
+        const ry = radiusPx * 1.65;
+        exhaust.save();
+        exhaust.translate(near.sx, near.sy);
+        exhaust.rotate(Math.atan2(rdy, rdx));
+        exhaust.translate(rx * 0.52, 0);
+        exhaust.scale(1, ry / Math.max(1, rx));
+        const gGrad = exhaust.createRadialGradient(0, 0, 0, 0, 0, rx);
+        gGrad.addColorStop(0, `rgba(255, 178, 92, ${(0.24 * fade * power * flicker).toFixed(3)})`);
+        gGrad.addColorStop(0.32, `rgba(255, 134, 58, ${(0.16 * fade * power * flicker).toFixed(3)})`);
+        gGrad.addColorStop(0.65, `rgba(148, 172, 238, ${(0.07 * fade * power * flicker).toFixed(3)})`);
+        gGrad.addColorStop(1, 'rgba(255, 72, 24, 0)');
+        exhaust.fillStyle = gGrad;
+        exhaust.beginPath();
+        exhaust.arc(0, 0, rx, 0, Math.PI * 2);
+        exhaust.fill();
+        exhaust.restore();
+      }
+    }
+
     if (power > .01) {
       for (const { start, end, phase } of nozzleProjections) {
-        const pulse = Math.sin(now * .0085 + phase) * .135 + Math.sin(now * .026 + phase) * .045;
+        // Multi-harmonic supersonic acoustic flutter
+        const lowPulse = Math.sin(now * .0095 + phase) * .085 + Math.sin(now * .021 + phase * 1.7) * .04;
+        const hiFlutter = Math.sin(now * .058 + phase * 2.3) * .02;
+        const pulse = lowPulse + hiFlutter;
+
         const dx = end.sx - start.sx;
         const dy = end.sy - start.sy;
-        const length = Math.hypot(dx, dy);
-        const reach = length * ((.25 + power * .60) * 1.24 + pulse);
-        const radius = start.scale * (.095 + power * .11 + pulse * .11) * 1.15;
-        const bend = radius * pulse * 3.8;
+        const axisLen = Math.hypot(dx, dy);
+        const reach = axisLen * ((0.28 + power * 0.68) + pulse * 0.68);
+        const throatR = start.scale * 0.168;
+        const plumeR = start.scale * (0.140 + power * 0.082 + pulse * 0.045);
+        const bend = plumeR * lowPulse * 1.9;
 
         exhaust.save();
         exhaust.translate(start.sx, start.sy);
         exhaust.rotate(Math.atan2(dy, dx));
-        const envelope = exhaust.createLinearGradient(0, 0, reach, 0);
-        envelope.addColorStop(0, 'rgba(231,244,255,.88)');
-        envelope.addColorStop(.23, 'rgba(117,169,255,.78)');
-        envelope.addColorStop(.62, 'rgba(255,148,62,.72)');
-        envelope.addColorStop(1, 'rgba(255,69,24,0)');
-        exhaust.globalAlpha = power;
-        exhaust.fillStyle = envelope;
-        exhaust.shadowColor = 'rgba(255,140,78,.60)';
-        exhaust.shadowBlur = radius;
+
+        // 1. Wide 360°-faded Atmospheric Heat Bloom (scaled circle => ZERO hard ellipse edge!)
+        const bloomRx = Math.max(plumeR * 2.8, reach * 0.78);
+        const bloomRy = plumeR * 2.6;
+        exhaust.save();
+        exhaust.translate(reach * 0.34, bend * 0.25);
+        exhaust.scale(1, bloomRy / Math.max(1, bloomRx));
+        const bloomGrad = exhaust.createRadialGradient(0, 0, 0, 0, 0, bloomRx);
+        bloomGrad.addColorStop(0, `rgba(255, 146, 62, ${(0.28 * power).toFixed(3)})`);
+        bloomGrad.addColorStop(0.32, `rgba(130, 174, 255, ${(0.15 * power).toFixed(3)})`);
+        bloomGrad.addColorStop(0.65, `rgba(255, 88, 34, ${(0.06 * power).toFixed(3)})`);
+        bloomGrad.addColorStop(1, 'rgba(255, 50, 20, 0)');
+        exhaust.fillStyle = bloomGrad;
         exhaust.beginPath();
-        exhaust.moveTo(0, -radius * .72);
-        exhaust.bezierCurveTo(reach * .26, -radius, reach * .66, -radius * .50 + bend, reach, bend);
-        exhaust.bezierCurveTo(reach * .69, radius * .52 + bend, reach * .26, radius, 0, radius * .72);
+        exhaust.arc(0, 0, bloomRx, 0, Math.PI * 2);
+        exhaust.fill();
+        exhaust.restore();
+
+        // 2. Nozzle Throat Incandescent Turbine Ring & Flameholder Glow
+        const throatGlow = exhaust.createRadialGradient(0, 0, 0, 0, 0, throatR * 1.22);
+        throatGlow.addColorStop(0, `rgba(255, 252, 240, ${(0.96 * Math.min(1, power * 1.25)).toFixed(3)})`);
+        throatGlow.addColorStop(0.42, `rgba(255, 198, 128, ${(0.88 * power).toFixed(3)})`);
+        throatGlow.addColorStop(0.74, `rgba(255, 118, 42, ${(0.76 * power).toFixed(3)})`);
+        throatGlow.addColorStop(1, 'rgba(255, 64, 20, 0)');
+        exhaust.fillStyle = throatGlow;
+        exhaust.beginPath();
+        exhaust.arc(0, 0, throatR * 1.22, 0, Math.PI * 2);
+        exhaust.fill();
+
+        // 3. Scalloped Supersonic Outer Shear Plume (physically pinches & expands across Mach cells)
+        const stations = 20;
+        const upperPts = [];
+        const lowerPts = [];
+        const diamondFreq = Math.PI * 8.0;
+        for (let s = 0; s <= stations; s++) {
+          const u = s / stations;
+          const x = u * reach;
+          const taper = Math.pow(1 - u, 0.74) * (0.94 + 0.16 * Math.sin(u * Math.PI));
+          const machPinch = 1 + 0.13 * Math.cos(u * diamondFreq - hiFlutter * 9) * (1 - u * 0.45) * power;
+          const w = Math.max(0.7, plumeR * taper * machPinch * (u === 0 ? 0.86 : 1.04));
+          const cy = bend * Math.pow(u, 1.35) + Math.sin(u * 14 - now * 0.032 + phase) * plumeR * 0.05 * u;
+          upperPts.push({ x, y: cy - w });
+          lowerPts.push({ x, y: cy + w });
+        }
+
+        const outerGrad = exhaust.createLinearGradient(0, 0, reach, 0);
+        outerGrad.addColorStop(0, 'rgba(130, 186, 255, 0.76)');
+        outerGrad.addColorStop(0.18, 'rgba(92, 138, 255, 0.62)');
+        outerGrad.addColorStop(0.42, 'rgba(176, 112, 232, 0.48)');
+        outerGrad.addColorStop(0.66, 'rgba(255, 128, 42, 0.62)');
+        outerGrad.addColorStop(0.86, 'rgba(255, 76, 26, 0.28)');
+        outerGrad.addColorStop(1, 'rgba(220, 38, 14, 0)');
+
+        exhaust.save();
+        exhaust.globalAlpha = clamp(0.42 + power * 0.58, 0, 1);
+        exhaust.fillStyle = outerGrad;
+        exhaust.beginPath();
+        exhaust.moveTo(upperPts[0].x, upperPts[0].y);
+        for (let s = 1; s <= stations; s++) exhaust.lineTo(upperPts[s].x, upperPts[s].y);
+        for (let s = stations; s >= 0; s--) exhaust.lineTo(lowerPts[s].x, lowerPts[s].y);
         exhaust.closePath();
         exhaust.fill();
-        exhaust.shadowBlur = 0;
-        exhaust.clip();
 
-        const core = exhaust.createLinearGradient(0, 0, reach * .74, 0);
-        core.addColorStop(0, 'rgba(255,250,230,.95)');
-        core.addColorStop(.44, 'rgba(255,211,148,.93)');
-        core.addColorStop(1, 'rgba(255,233,204,0)');
-        exhaust.fillStyle = core;
+        // 4. Translucent Supersonic Inner Core Jet (leaves headroom so Mach diamonds pop cleanly!)
+        const coreReach = reach * 0.74;
+        const coreGrad = exhaust.createLinearGradient(0, 0, coreReach, 0);
+        coreGrad.addColorStop(0, 'rgba(255, 250, 238, 0.86)');
+        coreGrad.addColorStop(0.20, 'rgba(176, 214, 255, 0.62)');
+        coreGrad.addColorStop(0.56, 'rgba(255, 186, 108, 0.48)');
+        coreGrad.addColorStop(0.86, 'rgba(255, 122, 46, 0.20)');
+        coreGrad.addColorStop(1, 'rgba(255, 86, 30, 0)');
+        exhaust.fillStyle = coreGrad;
         exhaust.beginPath();
-        exhaust.moveTo(0, -radius * .36);
-        exhaust.quadraticCurveTo(reach * .37, -radius * .47, reach * .74, bend * .44);
-        exhaust.quadraticCurveTo(reach * .37, radius * .47, 0, radius * .36);
+        exhaust.moveTo(0, -plumeR * 0.36);
+        exhaust.bezierCurveTo(coreReach * 0.25, -plumeR * 0.42, coreReach * 0.65, -plumeR * 0.20 + bend * 0.4, coreReach, bend * 0.62);
+        exhaust.bezierCurveTo(coreReach * 0.65,  plumeR * 0.20 + bend * 0.4, coreReach * 0.25,  plumeR * 0.42, 0,  plumeR * 0.36);
         exhaust.closePath();
         exhaust.fill();
 
-        // Carry separate luminous streaks down the flame while the aircraft can stay still.
-        exhaust.globalAlpha = Math.sqrt(power);
-        const transit = now / (930 - 330 * power) + phase * .08;
-        for (let index = 0; index < 4; index += 1) {
-          const travel = (transit + index * .25) % 1;
-          const fade = Math.sin(travel * Math.PI) ** 1.4;
-          const front = reach * (.12 + travel * .91);
-          const back = Math.max(0, front - reach * (.08 + travel * .19));
-          const lane = index % 2 === 0 ? -.33 : .33;
-          const height = radius * (lane * (1 - travel * .73) + .10 * Math.sin(travel * 7 + phase)) + bend * travel;
-          const streak = exhaust.createLinearGradient(back, 0, front, 0);
-          streak.addColorStop(0, 'rgba(255,139,52,0)');
-          streak.addColorStop(.56, `rgba(255,170,70,${fade * .65})`);
-          streak.addColorStop(.83, `rgba(255,245,204,${fade * .9})`);
-          streak.addColorStop(1, 'rgba(255,202,111,0)');
-          exhaust.strokeStyle = streak;
-          exhaust.lineWidth = Math.max(1.2, radius * (.25 - travel * .11));
-          exhaust.lineCap = 'round';
+        // 5. Crisp 4-Node Supersonic Shock Diamonds (Mach Diamonds)
+        const diamondPositions = [0.125, 0.28, 0.45, 0.635];
+        for (let d = 0; d < diamondPositions.length; d++) {
+          const uBase = diamondPositions[d];
+          const jitter = Math.sin(now * 0.044 + phase + d * 1.4) * 0.007;
+          const u = uBase + jitter;
+          const cx = reach * u;
+          const cy = bend * Math.pow(u, 1.35);
+          const decay = Math.pow(0.79, d) * smoothstep(0.14, 0.48, power);
+          if (decay <= 0.04) continue;
+
+          const dLen = reach * (0.072 - d * 0.0085);
+          const dRad = plumeR * (0.50 - d * 0.072);
+
+          // Scaled circular shock halo (zero hard boundary)
+          exhaust.save();
+          exhaust.translate(cx, cy);
+          exhaust.scale(1, (dRad * 1.35) / Math.max(1, dLen * 1.25));
+          const sHalo = exhaust.createRadialGradient(0, 0, 0, 0, 0, dLen * 1.25);
+          sHalo.addColorStop(0, `rgba(255, 255, 255, ${(0.95 * decay).toFixed(3)})`);
+          sHalo.addColorStop(0.28, d < 2 ? `rgba(176, 224, 255, ${(0.78 * decay).toFixed(3)})` : `rgba(255, 214, 152, ${(0.76 * decay).toFixed(3)})`);
+          sHalo.addColorStop(0.62, d < 2 ? `rgba(148, 156, 255, ${(0.34 * decay).toFixed(3)})` : `rgba(255, 146, 72, ${(0.32 * decay).toFixed(3)})`);
+          sHalo.addColorStop(1, 'rgba(130, 170, 255, 0)');
+          exhaust.fillStyle = sHalo;
           exhaust.beginPath();
-          exhaust.moveTo(back, height - bend * .28);
-          exhaust.quadraticCurveTo((front + back) * .5, height + radius * .13 * fade, front, height);
+          exhaust.arc(0, 0, dLen * 1.25, 0, Math.PI * 2);
+          exhaust.fill();
+          exhaust.restore();
+
+          // Sharp biconical Mach diamond core
+          exhaust.fillStyle = `rgba(255, 254, 246, ${(0.96 * decay).toFixed(3)})`;
+          exhaust.beginPath();
+          exhaust.moveTo(cx - dLen * 0.68, cy);
+          exhaust.lineTo(cx, cy - dRad * 0.56);
+          exhaust.lineTo(cx + dLen * 0.88, cy);
+          exhaust.lineTo(cx, cy + dRad * 0.56);
+          exhaust.closePath();
+          exhaust.fill();
+
+          // Oblique compression shock V-chevron highlight
+          exhaust.strokeStyle = d < 2
+            ? `rgba(218, 240, 255, ${(0.74 * decay).toFixed(3)})`
+            : `rgba(255, 228, 182, ${(0.68 * decay).toFixed(3)})`;
+          exhaust.lineWidth = Math.max(1.0, dRad * 0.16);
+          exhaust.beginPath();
+          exhaust.moveTo(cx - dLen * 0.66, cy - dRad * 0.88);
+          exhaust.lineTo(cx + dLen * 0.24, cy);
+          exhaust.lineTo(cx - dLen * 0.66, cy + dRad * 0.88);
           exhaust.stroke();
         }
+
+        // 6. High-Velocity Plasma Filaments & Turbulent Micro-Sparks
+        exhaust.globalAlpha = Math.sqrt(power);
+        const transit = now / (680 - 260 * power) + phase * 0.11;
+        for (let idx = 0; idx < 7; idx++) {
+          const travel = (transit + idx / 7) % 1;
+          const fade = Math.sin(travel * Math.PI) ** 1.35;
+          const front = reach * (0.08 + travel * 0.96);
+          const back = Math.max(0, front - reach * (0.07 + travel * 0.16));
+          const lane = ((idx % 2 === 0 ? -1 : 1) * (0.18 + (idx % 3) * 0.14));
+          const yPos = plumeR * (lane * (1 - travel * 0.68) + 0.09 * Math.sin(travel * 9 + idx + phase)) + bend * travel;
+          const streak = exhaust.createLinearGradient(back, 0, front, 0);
+          streak.addColorStop(0, 'rgba(255, 130, 48, 0)');
+          streak.addColorStop(0.55, `rgba(255, 184, 96, ${(fade * 0.62).toFixed(3)})`);
+          streak.addColorStop(0.84, `rgba(255, 248, 224, ${(fade * 0.92).toFixed(3)})`);
+          streak.addColorStop(1, 'rgba(255, 206, 128, 0)');
+          exhaust.strokeStyle = streak;
+          exhaust.lineWidth = Math.max(1.0, plumeR * (0.16 - travel * 0.08));
+          exhaust.lineCap = 'round';
+          exhaust.beginPath();
+          exhaust.moveTo(back, yPos - bend * 0.18);
+          exhaust.quadraticCurveTo((front + back) * 0.5, yPos + plumeR * 0.08 * fade, front, yPos);
+          exhaust.stroke();
+
+          // Tiny glowing supersonic micro-ember near tail shear edge
+          if (idx % 2 === 0 && travel > 0.35) {
+            const emberX = front + reach * 0.04;
+            const emberY = yPos * 1.12;
+            const emberR = Math.max(0.8, plumeR * 0.085 * (1 - travel * 0.5));
+            exhaust.fillStyle = `rgba(255, 228, 168, ${(fade * 0.78).toFixed(3)})`;
+            exhaust.beginPath();
+            exhaust.arc(emberX, emberY, emberR, 0, Math.PI * 2);
+            exhaust.fill();
+          }
+        }
+
+        exhaust.restore();
         exhaust.restore();
       }
     }
@@ -1379,6 +1648,14 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
         drawRadialGlow(exhaust, bPt.sx, bPt.sy, r * 0.35, r * 3.8,
           'rgba(255,225,220,0.98)', 'rgba(255,58,68,0.76)', 'rgba(220,24,40,0)', beaconIntensity * 0.92);
       }
+
+      // 4. Subtle Emerald Cockpit HUD Glint inside front windscreen
+      if (lightProjections.hudGlint) {
+        const hp = lightProjections.hudGlint;
+        const hr = clamp(hp.scale * 0.055, 1.8, 5.2);
+        drawRadialGlow(exhaust, hp.sx, hp.sy, hr * 0.3, hr * 2.2,
+          'rgba(180,255,220,0.65)', 'rgba(56,232,168,0.32)', 'rgba(32,200,140,0)', 0.58);
+      }
     }
 
     exhaust.restore();
@@ -1394,11 +1671,12 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
     // 1. Sky Background
     const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
     skyGrad.addColorStop(0, theme.skyTop);
+    skyGrad.addColorStop(0.68, '#0c1629');
     skyGrad.addColorStop(1, theme.skyBottom);
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // 2. Aircraft & Rear Chase Camera Pose
+    // 2. Aircraft & Cinematic Dynamic Rear Chase Camera Pose
     const pitchRad = (state.pitchDeg * Math.PI) / 180;
     const rollRad = (state.rollOsc * Math.PI) / 180;
 
@@ -1415,27 +1693,50 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       sinPitch
     };
 
+    // Deterministic high-speed runway micro-vibration (drops to 0.000 the instant wheels lift off!)
+    const rollShakeEnv = smoothstep(0.08, 0.32, state.progress) * (1 - smoothstep(0.61, 0.655, state.progress));
+    const shakeY = rollShakeEnv * (Math.sin(state.distanceM * 0.82) * 0.024 + Math.sin(state.distanceM * 1.95) * 0.012);
+    const shakeX = rollShakeEnv * Math.sin(state.distanceM * 0.53 + 1.2) * 0.016;
+
+    // Dynamic chase distance & focal breathing: closer hero start -> acceleration surge -> heroic climb framing
     const climbLagY = Math.min(altMeters * 0.28, 12);
-    const chaseOffset = lerp(2.45, 4.40, smoothstep(.69, 1, state.progress));
-    const chaseDistance = 13.1;
+    const accelSurge = smoothstep(0.08, 0.42, state.progress) * (1 - 0.58 * smoothstep(0.66, 0.96, state.progress));
+    const chaseOffset = lerp(2.35, 4.45, smoothstep(.66, 1, state.progress));
+    const chaseDistance = 12.25 + accelSurge * 1.55;
+    const fovScale = 1.02 - accelSurge * 0.055 + 0.025 * smoothstep(0.70, 1.0, state.progress);
     const yaw = -Math.atan2(chaseOffset, chaseDistance) + .025;
-    const pitch = -0.165 + climbLagY * .006;
+    const pitch = -0.165 + climbLagY * .0065 + 0.022 * smoothstep(0.72, 1, state.progress);
     const cam = {
-      x: acPos.x + chaseOffset,
-      y: acPos.y + 3.4 - climbLagY * .22 - 2.75 * smoothstep(.76, 1, state.progress),
+      x: acPos.x + chaseOffset + shakeX,
+      y: acPos.y + 3.35 - climbLagY * .22 - 2.85 * smoothstep(.74, 1, state.progress) + shakeY,
       z: acPos.z - chaseDistance,
       yaw,
       cosYaw: Math.cos(yaw),
       sinYaw: Math.sin(yaw),
       cosPitch: Math.cos(pitch),
       sinPitch: Math.sin(pitch),
-      fov: Math.min(width, height) * .98
+      fov: Math.min(width, height) * 0.98 * fovScale
     };
+
     nozzleProjections = [-.34, .34].map((x, index) => {
-      const start = projectPoint(aircraftToWorld(x, .01, -4.11, acPos), cam, width, height);
-      const end = projectPoint(aircraftToWorld(x, .01, -6.65, acPos), cam, width, height);
+      const start = projectPoint(aircraftToWorld(x, .01, -4.06, acPos), cam, width, height);
+      const end = projectPoint(aircraftToWorld(x, .01, -7.55, acPos), cam, width, height);
       return { start, end, phase: index * 1.8 };
     }).filter(nozzle => nozzle.start && nozzle.end);
+
+    // Runway exhaust reflection projection (fades out cleanly as aircraft climbs above tarmac)
+    if (altMeters < 22) {
+      const gNear = projectPoint({ x: acPos.x, y: 0.02, z: acPos.z - 4.4 }, cam, width, height);
+      const gFar = projectPoint({ x: acPos.x, y: 0.02, z: acPos.z - 10.6 }, cam, width, height);
+      exhaustGroundReflect = (gNear && gFar) ? {
+        near: gNear,
+        far: gFar,
+        fade: 1 - smoothstep(0, 20, altMeters),
+        radiusPx: clamp(gNear.scale * 0.56, 8 * dpr, 54 * dpr)
+      } : null;
+    } else {
+      exhaustGroundReflect = null;
+    }
 
     const enginePower = .30 + .70 * smoothstep(.025, .32, state.progress) - .52 * smoothstep(.78, 1, state.progress);
     const landingStrength = smoothstep(0.35, 0.85, state.gearDeploy);
@@ -1445,12 +1746,92 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       strobeLeft: projectPoint(aircraftToWorld(-4.52, 0.03, -2.58, acPos), cam, width, height),
       strobeRight: projectPoint(aircraftToWorld(4.52, 0.03, -2.58, acPos), cam, width, height),
       beaconDorsal: projectPoint(aircraftToWorld(0, 0.77, 0.45, acPos), cam, width, height),
-      beaconFin: projectPoint(aircraftToWorld(0, 2.69, -3.40, acPos), cam, width, height)
+      beaconFin: projectPoint(aircraftToWorld(0, 2.72, -3.38, acPos), cam, width, height),
+      hudGlint: projectPoint(aircraftToWorld(0, 0.94, 3.68, acPos), cam, width, height)
     };
 
-    // 3. Horizon Line, Atmospheric Mist Band & Distance-Fogged Ground Grid
+    // 3. Starry Night Sky, Distant Gangshan Mountain Ridge & Horizon Mist
     const horizonPt = projectPoint({ x: 0, y: 0, z: cam.z + 4000 }, cam, width, height);
     const horizonY = horizonPt ? horizonPt.sy : height * 0.48;
+
+    // Parallax Starfield above horizon (naturally fades near horizon mist, soft starlight halo on hero stars)
+    if (horizonY > 20) {
+      const starParallaxX = cam.yaw * width * 0.45;
+      const starParallaxY = cam.pitch * height * 0.45;
+      ctx.save();
+      for (let i = 0; i < STARS.length; i++) {
+        const st = STARS[i];
+        const sx = ((st.u * width + starParallaxX) % width + width) % width;
+        const sy = st.v * horizonY + starParallaxY * 0.25;
+        if (sy < 6 || sy > horizonY - 14) continue;
+        const horizonClear = smoothstep(horizonY - 10, horizonY * 0.42, sy);
+        const a = Math.min(0.95, (0.30 + st.alpha * 1.05) * horizonClear);
+        if (a <= 0.05) continue;
+        const [sr, sg, sb] = st.tint;
+        const rad = st.size * dpr * 1.05;
+        if (st.size > 1.30 && a > 0.35) {
+          const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, rad * 4.2);
+          halo.addColorStop(0, `rgba(${sr},${sg},${sb},${(a * 0.55).toFixed(3)})`);
+          halo.addColorStop(1, `rgba(${sr},${sg},${sb},0)`);
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(sx, sy, rad * 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = `rgba(${sr},${sg},${sb},${a.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+        ctx.fill();
+        if (st.size > 1.55 && a > 0.45) {
+          ctx.strokeStyle = `rgba(${sr},${sg},${sb},${(a * 0.45).toFixed(3)})`;
+          ctx.lineWidth = 0.85 * dpr;
+          const glint = rad * 4.2;
+          ctx.beginPath();
+          ctx.moveTo(sx - glint, sy);
+          ctx.lineTo(sx + glint, sy);
+          ctx.moveTo(sx, sy - glint * 0.85);
+          ctx.lineTo(sx, sy + glint * 0.85);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Subtle Distant Dagangshan / Gangshan Mountain Ridge Silhouette along horizon
+    const ridgeBaseY = horizonY;
+    const ridgeShift = cam.yaw * width * 0.28;
+    const drawMountainLayer = (ampScale, freqOff, fillCol, rimCol) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, ridgeBaseY + 2);
+      const segs = 72;
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const x = u * width;
+        const ang = u * Math.PI * 2 + ridgeShift / Math.max(1, width) + freqOff;
+        // Gentle Gangshan coastal plain with iconic table-top Dagangshan hump to the northeast
+        const envelope = Math.max(0, Math.sin(u * Math.PI));
+        const profile =
+          Math.max(0, Math.sin(ang * 1.4 + 0.6)) * 0.48 +
+          Math.max(0, Math.sin(ang * 3.1 - 0.8)) * 0.28 +
+          Math.max(0, Math.cos(ang * 5.7 + 1.2)) * 0.14 +
+          Math.exp(-Math.pow((u - 0.72) / 0.095, 2)) * 0.72;
+        const y = ridgeBaseY - profile * height * ampScale * (0.42 + 0.58 * envelope);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(width, ridgeBaseY + 2);
+      ctx.closePath();
+      ctx.fillStyle = fillCol;
+      ctx.fill();
+      if (rimCol) {
+        ctx.strokeStyle = rimCol;
+        ctx.lineWidth = 0.9 * dpr;
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+    drawMountainLayer(0.042, 0.4, 'rgba(13, 23, 42, 0.78)', 'rgba(132, 162, 206, 0.14)');
+    drawMountainLayer(0.025, 1.9, 'rgba(10, 18, 34, 0.92)', null);
 
     ctx.fillStyle = theme.groundFill;
     ctx.fillRect(0, Math.max(0, horizonY), width, height - Math.max(0, horizonY));
@@ -1827,17 +2208,12 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
 
     drawFinMarkings(acPos, cam, width, height, theme);
 
-    // Each airflow trail begins on the trailing cap of its wingtip rail.
+    // Dual-layer soft wingtip condensation vortices (tapered outer mist + crisp core filament)
     const vortexStrength = smoothstep(0.43, 0.58, state.progress);
     if (vortexStrength > 0.02) {
       const vPhase = state.distanceM * 0.25;
       [-1, 1].forEach(side => {
-        ctx.save();
-        ctx.strokeStyle = theme.vortexLine;
-        ctx.lineWidth = 1.45 * dpr;
-        ctx.globalAlpha = vortexStrength * 0.75;
-        ctx.beginPath();
-        let started = false;
+        const pts = [];
         const steps = 28;
         for (let i = 0; i <= steps; i++) {
           const t = i / steps;
@@ -1845,17 +2221,72 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
           const wp = aircraftToWorld(lp.x, lp.y, lp.z, acPos);
           wp.y = Math.max(0.15, wp.y - t * 0.30);
           const sp = projectPoint(wp, cam, width, height);
-          if (sp) {
-            if (!started) {
-              ctx.moveTo(sp.sx, sp.sy);
-              started = true;
-            } else {
-              ctx.lineTo(sp.sx, sp.sy);
+          if (sp) pts.push({ sx: sp.sx, sy: sp.sy, t });
+        }
+        if (pts.length > 2) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i];
+            const b = pts[i + 1];
+            const fade = Math.pow(1 - a.t, 1.35) * vortexStrength;
+            if (fade <= 0.015) continue;
+
+            // Soft wide condensation outer halo
+            ctx.strokeStyle = `rgba(186, 214, 246, ${(fade * 0.22).toFixed(3)})`;
+            ctx.lineWidth = lerp(4.6, 1.2, a.t) * dpr;
+            ctx.beginPath();
+            ctx.moveTo(a.sx, a.sy);
+            ctx.lineTo(b.sx, b.sy);
+            ctx.stroke();
+
+            // Crisp luminous vapor core
+            ctx.strokeStyle = `rgba(232, 244, 255, ${(fade * 0.58).toFixed(3)})`;
+            ctx.lineWidth = lerp(1.35, 0.35, a.t) * dpr;
+            ctx.beginPath();
+            ctx.moveTo(a.sx, a.sy);
+            ctx.lineTo(b.sx, b.sy);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      });
+    }
+
+    // LERX High-AoA Strake Condensation Vapor (streams over inner wings during rotation & early climb)
+    const lerxVapor = smoothstep(0.45, 0.60, state.progress) * (1 - 0.55 * smoothstep(0.76, 0.96, state.progress));
+    if (lerxVapor > 0.03) {
+      [-1, 1].forEach(side => {
+        for (const stream of [0, 1]) {
+          const pts = [];
+          const steps = 16;
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const lx = side * (lerp(0.98 + stream * 0.14, 1.62 + stream * 0.24, t) + Math.sin(t * 7 - state.distanceM * 0.12) * 0.04);
+            const ly = lerp(0.32, 0.44 + stream * 0.05, t) + Math.sin(t * Math.PI) * 0.09;
+            const lz = lerp(1.85 - stream * 0.35, -3.2 - stream * 0.4, t);
+            const sp = projectPoint(aircraftToWorld(lx, ly, lz, acPos), cam, width, height);
+            if (sp) pts.push({ sx: sp.sx, sy: sp.sy, t });
+          }
+          if (pts.length > 2) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            ctx.lineCap = 'round';
+            for (let i = 0; i < pts.length - 1; i++) {
+              const a = pts[i];
+              const b = pts[i + 1];
+              const env = Math.sin(a.t * Math.PI) * (1 - a.t * 0.35) * lerxVapor;
+              if (env <= 0.015) continue;
+              ctx.strokeStyle = `rgba(222, 238, 255, ${(env * (stream === 0 ? 0.30 : 0.19)).toFixed(3)})`;
+              ctx.lineWidth = lerp(2.8, 7.6, a.t) * dpr;
+              ctx.beginPath();
+              ctx.moveTo(a.sx, a.sy);
+              ctx.lineTo(b.sx, b.sy);
+              ctx.stroke();
             }
+            ctx.restore();
           }
         }
-        ctx.stroke();
-        ctx.restore();
       });
     }
 

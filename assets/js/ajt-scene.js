@@ -50,11 +50,103 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       ajtNozzleOuter: '#6e7884',
       ajtNozzleInner: '#141d2a',
       runwayLight: '#f5cf86',
+      runwayGreen: '#4be3a0',
+      runwayCenter: '#f3dfb9',
+      navRed: '#ff4252',
+      navGreen: '#3ef0a5',
+      strobeWhite: '#f6fbff',
       ajtTire: '#1e293b',
       ajtHub: '#cbd5e1',
       vortexLine: 'rgba(186, 207, 234, 0.38)'
     }
   };
+
+  // Pre-cached hex -> RGB helper for fast real-time 3D face-normal shading
+  const rgbCache = new Map();
+  function hexToRgb(hex) {
+    let rgb = rgbCache.get(hex);
+    if (rgb) return rgb;
+    const clean = hex.charAt(0) === '#' ? hex.slice(1) : hex;
+    const num = parseInt(clean, 16);
+    rgb = [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+    rgbCache.set(hex, rgb);
+    return rgb;
+  }
+
+  function normalize3(x, y, z) {
+    const len = Math.hypot(x, y, z) || 1;
+    return { x: x / len, y: y / len, z: z / len };
+  }
+
+  // Upper-left-front cool moonlight key direction
+  const KEY_LIGHT = normalize3(-0.38, 0.85, 0.36);
+
+  function shadeColor(hex, normal, worldCenter, localZ, cam, altMeters, enginePower, material) {
+    if (!hex || hex.charAt(0) !== '#') return hex;
+    const [br, bg, bb] = hexToRgb(hex);
+
+    // View vector from face toward camera
+    const vx = cam.x - worldCenter.x;
+    const vy = cam.y - worldCenter.y;
+    const vz = cam.z - worldCenter.z;
+    const vLen = Math.hypot(vx, vy, vz) || 1;
+    const viewX = vx / vLen;
+    const viewY = vy / vLen;
+    const viewZ = vz / vLen;
+
+    // Orient normal toward camera so double-sided lofted quads shade consistently
+    let nx = normal.x;
+    let ny = normal.y;
+    let nz = normal.z;
+    let ndv = nx * viewX + ny * viewY + nz * viewZ;
+    if (ndv < 0) {
+      nx = -nx;
+      ny = -ny;
+      nz = -nz;
+      ndv = -ndv;
+    }
+
+    const ndl = nx * KEY_LIGHT.x + ny * KEY_LIGHT.y + nz * KEY_LIGHT.z;
+    const key = Math.max(0, ndl);
+    const hemi = ny * 0.5 + 0.5; // 1 = facing sky, 0 = facing runway
+
+    // Preserve authentic cream-white livery curvature without clipping to flat white
+    const diffuse = 0.62 + 0.30 * key + 0.10 * hemi;
+    const luma = (0.299 * br + 0.587 * bg + 0.114 * bb) / 255;
+    const darkBoost = 1 - luma * 0.58; // Stronger rim & bounce on navy/red, gentler on cream-white
+
+    // Warm champagne-gold runway bounce underneath (fades naturally with altitude)
+    const groundFade = 1 - smoothstep(2, 68, altMeters);
+    const bounce = Math.max(0, -ny) * groundFade * 0.22 * (0.55 + 0.45 * darkBoost);
+
+    // Grazing Fresnel rim light keeps dark navy airframe crisp against the midnight sky
+    const rim = Math.pow(1 - clamp(ndv, 0, 1), 2.3) * (material === 'glass' ? 0.36 : 0.20 * darkBoost);
+
+    // Warm aft exhaust glow on tail surfaces near nozzles
+    const aftProximity = smoothstep(-1.9, -3.7, localZ);
+    const aftFacing = Math.max(0, -nz * 0.7 + Math.max(0, -ny) * 0.45);
+    const aftGlow = aftProximity * aftFacing * enginePower * 0.22;
+
+    // Specular highlight (glassy on bubble canopy, subtle metallic satin on painted skin)
+    const hx = KEY_LIGHT.x + viewX;
+    const hy = KEY_LIGHT.y + viewY;
+    const hz = KEY_LIGHT.z + viewZ;
+    const hLen = Math.hypot(hx, hy, hz) || 1;
+    const ndh = Math.max(0, (nx * hx + ny * hy + nz * hz) / hLen);
+    const specPow = material === 'glass' ? 16 : 12;
+    const specGain = material === 'glass' ? 0.58 : 0.075 * darkBoost;
+    const spec = Math.pow(ndh, specPow) * specGain;
+
+    let r = br * diffuse + 245 * bounce + 188 * rim + 255 * aftGlow + (material === 'glass' ? 215 : 235) * spec;
+    let g = bg * diffuse + 206 * bounce + 196 * rim + 146 * aftGlow + (material === 'glass' ? 236 : 228) * spec;
+    let b = bb * diffuse + 142 * bounce + 216 * rim +  78 * aftGlow + (material === 'glass' ? 255 : 238) * spec;
+
+    // Subtle cool moonlight fill in deep shadows
+    const shadowCool = (1 - key) * 0.055;
+    b += 24 * shadowCool;
+
+    return `rgb(${clamp(Math.round(r), 0, 255)},${clamp(Math.round(g), 0, 255)},${clamp(Math.round(b), 0, 255)})`;
+  }
 
   function clamp(val, min, max) {
     return Math.max(min, Math.min(max, val));
@@ -103,7 +195,10 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       state.rollOsc = 0;
     }
 
-    state.wheelSpin = (state.distanceM * 1.8) % (Math.PI * 2);
+    // Smooth wheel braking after liftoff instead of spinning indefinitely while retracting
+    const groundDist = 1450 * Math.pow(Math.min(p, 0.65), 1.65);
+    const coastDist = p > 0.65 ? 32 * smoothstep(0.65, 0.80, p) : 0;
+    state.wheelSpin = ((groundDist + coastDist) * 1.8) % (Math.PI * 2);
   }
 
   // =========================================================================
@@ -271,7 +366,7 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
   // 5. Tall swept vertical stabilizer with dorsal fin fillet, RWR bullet tip pod,
   //    and signature Red & Blue swept Brave Eagle livery stripes!
   // =========================================================================
-  function buildAJTRenderables(state, acPos, cam, width, height, theme) {
+  function buildAJTRenderables(state, acPos, cam, width, height, theme, altMeters, enginePower) {
     const faces = [];
     const segments = [];
 
@@ -284,15 +379,39 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       return projectPoint(wp, cam, width, height);
     }
 
-    function emitFace(localPts, edges = [], fillColor = theme.occludeFill, depthBias = 0) {
-      const scrPts = localPts.map(p => vtx(p.x, p.y, p.z));
+    function shadeWorldPolygon(worldPts, localZ, baseColor, material = 'paint') {
+      if (worldPts.length < 3 || !baseColor || baseColor.charAt(0) !== '#') return baseColor;
+      const w0 = worldPts[0];
+      const w1 = worldPts[1];
+      const w2 = worldPts[worldPts.length - 1];
+      const ux = w1.x - w0.x, uy = w1.y - w0.y, uz = w1.z - w0.z;
+      const vx = w2.x - w0.x, vy = w2.y - w0.y, vz = w2.z - w0.z;
+      const normal = normalize3(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+      let cx = 0, cy = 0, cz = 0;
+      for (let i = 0; i < worldPts.length; i++) {
+        cx += worldPts[i].x;
+        cy += worldPts[i].y;
+        cz += worldPts[i].z;
+      }
+      const inv = 1 / worldPts.length;
+      return shadeColor(baseColor, normal, { x: cx * inv, y: cy * inv, z: cz * inv }, localZ, cam, altMeters, enginePower, material);
+    }
+
+    function emitFace(localPts, edges = [], fillColor = theme.occludeFill, depthBias = 0, unlit = false) {
+      const worldPts = localPts.map(p => aircraftToWorld(p.x, p.y, p.z, acPos));
+      const scrPts = worldPts.map(wp => projectPoint(wp, cam, width, height));
       if (!scrPts.every(Boolean)) return;
       const avgDepth = scrPts.reduce((s, p) => s + p.depth, 0) / scrPts.length + depthBias;
+      let finalColor = fillColor;
+      if (!unlit) {
+        const avgLocalZ = localPts.reduce((s, p) => s + p.z, 0) / localPts.length;
+        finalColor = shadeWorldPolygon(worldPts, avgLocalZ, fillColor, 'paint');
+      }
       faces.push({
         type: 'face',
         scrPts,
         edges,
-        fillColor,
+        fillColor: finalColor,
         depth: avgDepth
       });
     }
@@ -326,13 +445,16 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
         ringCreases = {},
         longitudinalCreases = {},
         colorFn = null, // (s, i) => hex color string
+        materialFn = null, // (s, i) => 'paint' | 'glass'
         cullBack = false,
-        depthBias = 0
+        depthBias = 0,
+        unlit = false
       } = options;
 
       const numStations = rings.length;
       const numPts = rings[0].length;
-      const scrGrid = rings.map(ring => ring.map(p => vtx(p.x, p.y, p.z)));
+      const worldGrid = rings.map(ring => ring.map(p => aircraftToWorld(p.x, p.y, p.z, acPos)));
+      const scrGrid = worldGrid.map(ring => ring.map(wp => projectPoint(wp, cam, width, height)));
 
       const iLimit = closedRing ? numPts : numPts - 1;
       const quadFront = [];
@@ -369,20 +491,20 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
           const isFront = quadFront[s][i];
           if (cullBack && !isFront) continue;
 
-          const fillColor = colorFn ? colorFn(s, i, isFront) : theme.occludeFill;
+          const baseColor = colorFn ? colorFn(s, i, isFront) : theme.occludeFill;
           const edges = [];
 
           // Longitudinal edge 3 (p3 -> p0, along index i)
           const prevI = (i - 1 + numPts) % numPts;
           const hasPrev = closedRing || i > 0;
           const prevFront = hasPrev && quadValid[s][prevI] ? quadFront[s][prevI] : !isFront;
-          const prevColor = (hasPrev && colorFn) ? colorFn(s, prevI, prevFront) : fillColor;
+          const prevColor = (hasPrev && colorFn) ? colorFn(s, prevI, prevFront) : baseColor;
 
           if (isFront !== prevFront) {
             edges.push({ i0: 3, i1: 0, style: 'primary' });
           } else if (isFront && longitudinalCreases[i]) {
             edges.push({ i0: 3, i1: 0, style: longitudinalCreases[i] });
-          } else if (isFront && fillColor !== prevColor) {
+          } else if (isFront && baseColor !== prevColor) {
             // Crisp livery boundary line!
             edges.push({ i0: 3, i1: 0, style: 'detail' });
           }
@@ -393,14 +515,14 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
 
           // Circumferential edge 0 (p0 -> p1, at station s)
           const prevSFront = (s > 0 && quadValid[s - 1][i]) ? quadFront[s - 1][i] : !isFront;
-          const prevSColor = (s > 0 && colorFn) ? colorFn(s - 1, i, prevSFront) : fillColor;
+          const prevSColor = (s > 0 && colorFn) ? colorFn(s - 1, i, prevSFront) : baseColor;
           if (s === 0 && !capStart) {
             edges.push({ i0: 0, i1: 1, style: ringCreases[0] || 'primary' });
           } else if (isFront !== prevSFront) {
             edges.push({ i0: 0, i1: 1, style: 'primary' });
           } else if (isFront && ringCreases[s]) {
             edges.push({ i0: 0, i1: 1, style: ringCreases[s] });
-          } else if (isFront && fillColor !== prevSColor) {
+          } else if (isFront && baseColor !== prevSColor) {
             edges.push({ i0: 0, i1: 1, style: 'detail' });
           }
 
@@ -409,6 +531,14 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
             edges.push({ i0: 2, i1: 3, style: ringCreases[numStations - 1] || 'primary' });
           } else if (isFront && ringCreases[s + 1] && s === numStations - 2) {
             edges.push({ i0: 2, i1: 3, style: ringCreases[s + 1] });
+          }
+
+          let fillColor = baseColor;
+          if (!unlit) {
+            const wQuad = [worldGrid[s][i], worldGrid[s][ni], worldGrid[s + 1][ni], worldGrid[s + 1][i]];
+            const localZ = (rings[s][i].z + rings[s + 1][i].z) * 0.5;
+            const mat = materialFn ? materialFn(s, i) : 'paint';
+            fillColor = shadeWorldPolygon(wQuad, localZ, baseColor, mat);
           }
 
           const avgDepth = (p0.depth + p1.depth + p2.depth + p3.depth) * 0.25 + depthBias;
@@ -430,7 +560,8 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
           for (let i = 0; i < capPts.length; i++) {
             edges.push({ i0: i, i1: (i + 1) % capPts.length, style: ringCreases[0] || 'primary' });
           }
-          faces.push({ type: 'face', scrPts: capPts, edges, fillColor: capStartColor, depth: avgDepth });
+          const shadedStart = unlit ? capStartColor : shadeWorldPolygon(worldGrid[0], rings[0][0].z, capStartColor, 'paint');
+          faces.push({ type: 'face', scrPts: capPts, edges, fillColor: shadedStart, depth: avgDepth });
         }
       }
       if (capEnd) {
@@ -441,7 +572,8 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
           for (let i = 0; i < capPts.length; i++) {
             edges.push({ i0: i, i1: (i + 1) % capPts.length, style: ringCreases[numStations - 1] || 'primary' });
           }
-          faces.push({ type: 'face', scrPts: capPts, edges, fillColor: capEndColor, depth: avgDepth });
+          const shadedEnd = unlit ? capEndColor : shadeWorldPolygon(worldGrid[numStations - 1], rings[numStations - 1][0].z, capEndColor, 'paint');
+          faces.push({ type: 'face', scrPts: capPts, edges, fillColor: shadedEnd, depth: avgDepth });
         }
       }
     }
@@ -539,6 +671,10 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       capEnd: false,
       capStartColor: theme.ajtBellyGray,
       colorFn: fuselageColorFn,
+      materialFn: (s, i) => {
+        const quadrant = Math.min(i, ringN - 1 - i);
+        return (s >= 5 && s <= 9 && quadrant <= 3) ? 'glass' : 'paint';
+      },
       ringCreases: {
         0: 'primary',
         5: 'secondary', // Rear canopy arch
@@ -619,7 +755,8 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
         nozzleCore,
         nozzleCore.map((_, idx) => ({ i0: idx, i1: (idx + 1) % nozzleCore.length, style: 'detail' })),
         '#090e17',
-        -0.08
+        -0.08,
+        true
       );
     });
 
@@ -1081,80 +1218,169 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
   const ctx = canvas.getContext('2d');
   const exhaust = exhaustCanvas.getContext('2d');
   let nozzleProjections = [];
+  let lightProjections = null;
 
-  function drawExhaust(now, power, gentleMotion) {
+  function drawRadialGlow(targetCtx, x, y, coreR, haloR, coreColor, midColor, outerColor, alpha) {
+    if (alpha <= 0.01) return;
+    targetCtx.save();
+    targetCtx.globalAlpha = alpha;
+    const g = targetCtx.createRadialGradient(x, y, 0, x, y, haloR);
+    g.addColorStop(0, coreColor);
+    g.addColorStop(clamp(coreR / haloR, 0.08, 0.35), midColor);
+    g.addColorStop(1, outerColor);
+    targetCtx.fillStyle = g;
+    targetCtx.beginPath();
+    targetCtx.arc(x, y, haloR, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.restore();
+  }
+
+  function drawStrobeFlare(targetCtx, x, y, radius, alpha) {
+    if (alpha <= 0.01) return;
+    drawRadialGlow(
+      targetCtx, x, y, radius * 0.22, radius * 2.1,
+      'rgba(255,255,255,1)',
+      'rgba(220,240,255,0.78)',
+      'rgba(180,215,255,0)',
+      alpha
+    );
+    // Subtle crisp horizontal/vertical star glint
+    targetCtx.save();
+    targetCtx.globalAlpha = alpha * 0.72;
+    targetCtx.strokeStyle = 'rgba(240,248,255,0.9)';
+    targetCtx.lineWidth = Math.max(1, radius * 0.14);
+    targetCtx.lineCap = 'round';
+    targetCtx.beginPath();
+    targetCtx.moveTo(x - radius * 2.6, y);
+    targetCtx.lineTo(x + radius * 2.6, y);
+    targetCtx.moveTo(x, y - radius * 1.4);
+    targetCtx.lineTo(x, y + radius * 1.4);
+    targetCtx.stroke();
+    targetCtx.restore();
+  }
+
+  function drawExhaust(now, power) {
+    exhaust.setTransform(1, 0, 0, 1, 0, 0);
     exhaust.clearRect(0, 0, exhaustCanvas.width, exhaustCanvas.height);
-    if (power <= .01) return;
 
+    // Map main canvas coordinates 1:1 onto the lighter-weight animated overlay canvas
+    const scaleX = canvas.width > 0 ? exhaustCanvas.width / canvas.width : 1;
+    const scaleY = canvas.height > 0 ? exhaustCanvas.height / canvas.height : 1;
     exhaust.save();
+    exhaust.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     exhaust.globalCompositeOperation = 'screen';
-    for (const { start, end, phase } of nozzleProjections) {
-      const pulse = gentleMotion ? 0 : Math.sin(now * .0085 + phase) * .135 + Math.sin(now * .026 + phase) * .045;
-      const dx = end.sx - start.sx;
-      const dy = end.sy - start.sy;
-      const length = Math.hypot(dx, dy);
-      const reach = length * ((.25 + power * .60) * 1.24 + pulse);
-      const radius = start.scale * (.095 + power * .11 + pulse * .11) * 1.15;
-      const bend = radius * pulse * 3.8;
 
-      exhaust.save();
-      exhaust.translate(start.sx, start.sy);
-      exhaust.rotate(Math.atan2(dy, dx));
-      const envelope = exhaust.createLinearGradient(0, 0, reach, 0);
-      envelope.addColorStop(0, 'rgba(231,244,255,.88)');
-      envelope.addColorStop(.23, 'rgba(117,169,255,.78)');
-      envelope.addColorStop(.62, 'rgba(255,148,62,.72)');
-      envelope.addColorStop(1, 'rgba(255,69,24,0)');
-      exhaust.globalAlpha = power;
-      exhaust.fillStyle = envelope;
-      exhaust.shadowColor = 'rgba(255,140,78,.60)';
-      exhaust.shadowBlur = radius;
-      exhaust.beginPath();
-      exhaust.moveTo(0, -radius * .72);
-      exhaust.bezierCurveTo(reach * .26, -radius, reach * .66, -radius * .50 + bend, reach, bend);
-      exhaust.bezierCurveTo(reach * .69, radius * .52 + bend, reach * .26, radius, 0, radius * .72);
-      exhaust.closePath();
-      exhaust.fill();
-      exhaust.shadowBlur = 0;
-      exhaust.clip();
+    if (power > .01) {
+      for (const { start, end, phase } of nozzleProjections) {
+        const pulse = Math.sin(now * .0085 + phase) * .135 + Math.sin(now * .026 + phase) * .045;
+        const dx = end.sx - start.sx;
+        const dy = end.sy - start.sy;
+        const length = Math.hypot(dx, dy);
+        const reach = length * ((.25 + power * .60) * 1.24 + pulse);
+        const radius = start.scale * (.095 + power * .11 + pulse * .11) * 1.15;
+        const bend = radius * pulse * 3.8;
 
-      const core = exhaust.createLinearGradient(0, 0, reach * .74, 0);
-      core.addColorStop(0, 'rgba(255,250,230,.95)');
-      core.addColorStop(.44, 'rgba(255,211,148,.93)');
-      core.addColorStop(1, 'rgba(255,233,204,0)');
-      exhaust.fillStyle = core;
-      exhaust.beginPath();
-      exhaust.moveTo(0, -radius * .36);
-      exhaust.quadraticCurveTo(reach * .37, -radius * .47, reach * .74, bend * .44);
-      exhaust.quadraticCurveTo(reach * .37, radius * .47, 0, radius * .36);
-      exhaust.closePath();
-      exhaust.fill();
-
-      // Carry separate luminous streaks down the flame while the aircraft can stay still.
-      exhaust.globalAlpha = Math.sqrt(power) * (gentleMotion ? .74 : 1);
-      const transit = now / (gentleMotion ? 1320 : 930 - 330 * power) + phase * .08;
-      for (let index = 0; index < 4; index += 1) {
-        const travel = (transit + index * .25) % 1;
-        const fade = Math.sin(travel * Math.PI) ** 1.4;
-        const front = reach * (.12 + travel * .91);
-        const back = Math.max(0, front - reach * (.08 + travel * .19));
-        const lane = index % 2 === 0 ? -.33 : .33;
-        const height = radius * (lane * (1 - travel * .73) + .10 * Math.sin(travel * 7 + phase)) + bend * travel;
-        const streak = exhaust.createLinearGradient(back, 0, front, 0);
-        streak.addColorStop(0, 'rgba(255,139,52,0)');
-        streak.addColorStop(.56, `rgba(255,170,70,${fade * .65})`);
-        streak.addColorStop(.83, `rgba(255,245,204,${fade * .9})`);
-        streak.addColorStop(1, 'rgba(255,202,111,0)');
-        exhaust.strokeStyle = streak;
-        exhaust.lineWidth = Math.max(1.2, radius * (.25 - travel * .11));
-        exhaust.lineCap = 'round';
+        exhaust.save();
+        exhaust.translate(start.sx, start.sy);
+        exhaust.rotate(Math.atan2(dy, dx));
+        const envelope = exhaust.createLinearGradient(0, 0, reach, 0);
+        envelope.addColorStop(0, 'rgba(231,244,255,.88)');
+        envelope.addColorStop(.23, 'rgba(117,169,255,.78)');
+        envelope.addColorStop(.62, 'rgba(255,148,62,.72)');
+        envelope.addColorStop(1, 'rgba(255,69,24,0)');
+        exhaust.globalAlpha = power;
+        exhaust.fillStyle = envelope;
+        exhaust.shadowColor = 'rgba(255,140,78,.60)';
+        exhaust.shadowBlur = radius;
         exhaust.beginPath();
-        exhaust.moveTo(back, height - bend * .28);
-        exhaust.quadraticCurveTo((front + back) * .5, height + radius * .13 * fade, front, height);
-        exhaust.stroke();
+        exhaust.moveTo(0, -radius * .72);
+        exhaust.bezierCurveTo(reach * .26, -radius, reach * .66, -radius * .50 + bend, reach, bend);
+        exhaust.bezierCurveTo(reach * .69, radius * .52 + bend, reach * .26, radius, 0, radius * .72);
+        exhaust.closePath();
+        exhaust.fill();
+        exhaust.shadowBlur = 0;
+        exhaust.clip();
+
+        const core = exhaust.createLinearGradient(0, 0, reach * .74, 0);
+        core.addColorStop(0, 'rgba(255,250,230,.95)');
+        core.addColorStop(.44, 'rgba(255,211,148,.93)');
+        core.addColorStop(1, 'rgba(255,233,204,0)');
+        exhaust.fillStyle = core;
+        exhaust.beginPath();
+        exhaust.moveTo(0, -radius * .36);
+        exhaust.quadraticCurveTo(reach * .37, -radius * .47, reach * .74, bend * .44);
+        exhaust.quadraticCurveTo(reach * .37, radius * .47, 0, radius * .36);
+        exhaust.closePath();
+        exhaust.fill();
+
+        // Carry separate luminous streaks down the flame while the aircraft can stay still.
+        exhaust.globalAlpha = Math.sqrt(power);
+        const transit = now / (930 - 330 * power) + phase * .08;
+        for (let index = 0; index < 4; index += 1) {
+          const travel = (transit + index * .25) % 1;
+          const fade = Math.sin(travel * Math.PI) ** 1.4;
+          const front = reach * (.12 + travel * .91);
+          const back = Math.max(0, front - reach * (.08 + travel * .19));
+          const lane = index % 2 === 0 ? -.33 : .33;
+          const height = radius * (lane * (1 - travel * .73) + .10 * Math.sin(travel * 7 + phase)) + bend * travel;
+          const streak = exhaust.createLinearGradient(back, 0, front, 0);
+          streak.addColorStop(0, 'rgba(255,139,52,0)');
+          streak.addColorStop(.56, `rgba(255,170,70,${fade * .65})`);
+          streak.addColorStop(.83, `rgba(255,245,204,${fade * .9})`);
+          streak.addColorStop(1, 'rgba(255,202,111,0)');
+          exhaust.strokeStyle = streak;
+          exhaust.lineWidth = Math.max(1.2, radius * (.25 - travel * .11));
+          exhaust.lineCap = 'round';
+          exhaust.beginPath();
+          exhaust.moveTo(back, height - bend * .28);
+          exhaust.quadraticCurveTo((front + back) * .5, height + radius * .13 * fade, front, height);
+          exhaust.stroke();
+        }
+        exhaust.restore();
       }
-      exhaust.restore();
     }
+
+    // Night Aviation Lighting Suite (Nav lights, double-flash strobes, anti-collision beacons)
+    if (lightProjections) {
+      const { navLeft, navRight, strobeLeft, strobeRight, beaconDorsal, beaconFin } = lightProjections;
+
+      // 1. Steady Wingtip Navigation Lights (Port Red / Starboard Emerald Green)
+      if (navLeft) {
+        const r = clamp(navLeft.scale * 0.085, 2.2, 8.5);
+        drawRadialGlow(exhaust, navLeft.sx, navLeft.sy, r * 0.4, r * 3.4,
+          'rgba(255,220,224,0.98)', 'rgba(255,66,82,0.72)', 'rgba(255,40,60,0)', 0.92);
+      }
+      if (navRight) {
+        const r = clamp(navRight.scale * 0.085, 2.2, 8.5);
+        drawRadialGlow(exhaust, navRight.sx, navRight.sy, r * 0.4, r * 3.4,
+          'rgba(222,255,240,0.98)', 'rgba(62,240,165,0.70)', 'rgba(40,220,145,0)', 0.92);
+      }
+
+      // 2. Wingtip White Double-Flash Strobe Lights (authentic 1.25s dual-burst aviation cadence)
+      const strobePhase = (now % 1250) / 1250;
+      const pulse1 = Math.exp(-Math.pow((strobePhase - 0.04) / 0.020, 2));
+      const pulse2 = Math.exp(-Math.pow((strobePhase - 0.14) / 0.020, 2));
+      const strobeIntensity = Math.max(pulse1, pulse2 * 0.88);
+      if (strobeIntensity > 0.04) {
+        if (strobeLeft) {
+          drawStrobeFlare(exhaust, strobeLeft.sx, strobeLeft.sy, clamp(strobeLeft.scale * 0.13, 3.0, 12.0), strobeIntensity * 0.95);
+        }
+        if (strobeRight) {
+          drawStrobeFlare(exhaust, strobeRight.sx, strobeRight.sy, clamp(strobeRight.scale * 0.13, 3.0, 12.0), strobeIntensity * 0.95);
+        }
+      }
+
+      // 3. Dorsal Spine & Vertical Fin-Tip Red Anti-Collision Beacons (1.5s cycle, offset from strobes)
+      const beaconPhase = ((now + 520) % 1500) / 1500;
+      const beaconIntensity = 0.12 + 0.88 * Math.exp(-Math.pow((beaconPhase - 0.12) / 0.055, 2));
+      for (const bPt of [beaconDorsal, beaconFin]) {
+        if (!bPt) continue;
+        const r = clamp(bPt.scale * 0.095, 2.4, 9.5);
+        drawRadialGlow(exhaust, bPt.sx, bPt.sy, r * 0.35, r * 3.8,
+          'rgba(255,225,220,0.98)', 'rgba(255,58,68,0.76)', 'rgba(220,24,40,0)', beaconIntensity * 0.92);
+      }
+    }
+
     exhaust.restore();
   }
 
@@ -1211,21 +1437,47 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       return { start, end, phase: index * 1.8 };
     }).filter(nozzle => nozzle.start && nozzle.end);
 
-    // 3. Horizon Line & Ground Grid
+    const enginePower = .30 + .70 * smoothstep(.025, .32, state.progress) - .52 * smoothstep(.78, 1, state.progress);
+    const landingStrength = smoothstep(0.35, 0.85, state.gearDeploy);
+    lightProjections = {
+      navLeft: projectPoint(aircraftToWorld(-4.52, 0.03, -1.68, acPos), cam, width, height),
+      navRight: projectPoint(aircraftToWorld(4.52, 0.03, -1.68, acPos), cam, width, height),
+      strobeLeft: projectPoint(aircraftToWorld(-4.52, 0.03, -2.58, acPos), cam, width, height),
+      strobeRight: projectPoint(aircraftToWorld(4.52, 0.03, -2.58, acPos), cam, width, height),
+      beaconDorsal: projectPoint(aircraftToWorld(0, 0.77, 0.45, acPos), cam, width, height),
+      beaconFin: projectPoint(aircraftToWorld(0, 2.69, -3.40, acPos), cam, width, height)
+    };
+
+    // 3. Horizon Line, Atmospheric Mist Band & Distance-Fogged Ground Grid
     const horizonPt = projectPoint({ x: 0, y: 0, z: cam.z + 4000 }, cam, width, height);
     const horizonY = horizonPt ? horizonPt.sy : height * 0.48;
 
     ctx.fillStyle = theme.groundFill;
     ctx.fillRect(0, Math.max(0, horizonY), width, height - Math.max(0, horizonY));
 
-    ctx.strokeStyle = theme.gridLine;
+    // Atmospheric champagne-indigo night horizon glow
+    const mistSpan = Math.max(40, height * 0.16);
+    const horizonMist = ctx.createLinearGradient(0, horizonY - mistSpan, 0, horizonY + mistSpan * 0.55);
+    horizonMist.addColorStop(0, 'rgba(17, 28, 48, 0)');
+    horizonMist.addColorStop(0.58, 'rgba(62, 88, 134, 0.16)');
+    horizonMist.addColorStop(0.76, 'rgba(225, 191, 136, 0.11)');
+    horizonMist.addColorStop(1, 'rgba(8, 15, 29, 0)');
+    ctx.fillStyle = horizonMist;
+    ctx.fillRect(0, Math.max(0, horizonY - mistSpan), width, mistSpan * 1.55);
+
     ctx.lineWidth = 1 * dpr;
 
     for (let gx = -120; gx <= 120; gx += 15) {
       if (Math.abs(gx) <= 18) continue;
       const pNear = projectPoint({ x: gx, y: 0, z: cam.z + 2 }, cam, width, height);
-      const pFar = projectPoint({ x: gx, y: 0, z: cam.z + 900 }, cam, width, height);
+      const pFar = projectPoint({ x: gx, y: 0, z: cam.z + 820 }, cam, width, height);
       if (pNear && pFar) {
+        const lateralFade = 1 - smoothstep(45, 125, Math.abs(gx));
+        const gGrad = ctx.createLinearGradient(pNear.sx, pNear.sy, pFar.sx, pFar.sy);
+        gGrad.addColorStop(0, `rgba(225, 191, 136, ${(0.14 * lateralFade).toFixed(3)})`);
+        gGrad.addColorStop(0.55, `rgba(225, 191, 136, ${(0.07 * lateralFade).toFixed(3)})`);
+        gGrad.addColorStop(1, 'rgba(225, 191, 136, 0)');
+        ctx.strokeStyle = gGrad;
         ctx.beginPath();
         ctx.moveTo(pNear.sx, pNear.sy);
         ctx.lineTo(pFar.sx, pFar.sy);
@@ -1235,9 +1487,13 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
 
     const firstGridZ = Math.floor((cam.z + 4) / 25) * 25;
     for (let gz = firstGridZ; gz < cam.z + 650; gz += 25) {
+      const dist = gz - cam.z;
+      const fog = 1 - smoothstep(110, 620, dist);
+      if (fog <= 0.02) continue;
       const pL = projectPoint({ x: -120, y: 0, z: gz }, cam, width, height);
       const pR = projectPoint({ x:  120, y: 0, z: gz }, cam, width, height);
       if (pL && pR) {
+        ctx.strokeStyle = `rgba(225, 191, 136, ${(0.13 * fog).toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(pL.sx, pL.sy);
         ctx.lineTo(pR.sx, pR.sy);
@@ -1245,14 +1501,18 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       }
     }
 
-    ctx.strokeStyle = theme.horizonLine;
-    ctx.lineWidth = 1.4 * dpr;
+    const horizonGrad = ctx.createLinearGradient(0, 0, width, 0);
+    horizonGrad.addColorStop(0, 'rgba(225, 191, 136, 0.08)');
+    horizonGrad.addColorStop(0.5, 'rgba(225, 191, 136, 0.36)');
+    horizonGrad.addColorStop(1, 'rgba(225, 191, 136, 0.08)');
+    ctx.strokeStyle = horizonGrad;
+    ctx.lineWidth = 1.25 * dpr;
     ctx.beginPath();
     ctx.moveTo(0, horizonY);
     ctx.lineTo(width, horizonY);
     ctx.stroke();
 
-    // 4. Runway 36 -> 18 Surface & Markings
+    // 4. Runway 36 -> 18 Surface, Depth-Fogged Markings & Night Airport Lighting
     const rwyHalfWidth = 16.0;
     // Keep both near corners in front of the camera as it swings to starboard.
     const nearClearance = 2 + (rwyHalfWidth + Math.abs(cam.x)) * Math.abs(Math.tan(cam.yaw));
@@ -1267,7 +1527,11 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
     ];
 
     if (rwyCorners.every(Boolean)) {
-      ctx.fillStyle = theme.rwyFill;
+      const rwyGrad = ctx.createLinearGradient(0, Math.max(rwyCorners[0].sy, rwyCorners[1].sy), 0, Math.min(rwyCorners[2].sy, rwyCorners[3].sy));
+      rwyGrad.addColorStop(0, '#132037');
+      rwyGrad.addColorStop(0.55, theme.rwyFill);
+      rwyGrad.addColorStop(1, theme.skyBottom);
+      ctx.fillStyle = rwyGrad;
       ctx.beginPath();
       ctx.moveTo(rwyCorners[0].sx, rwyCorners[0].sy);
       ctx.lineTo(rwyCorners[1].sx, rwyCorners[1].sy);
@@ -1276,20 +1540,29 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = theme.rwyStroke;
-      ctx.lineWidth = 2.0 * dpr;
-      ctx.beginPath();
-      ctx.moveTo(rwyCorners[0].sx, rwyCorners[0].sy);
-      ctx.lineTo(rwyCorners[3].sx, rwyCorners[3].sy);
-      ctx.moveTo(rwyCorners[1].sx, rwyCorners[1].sy);
-      ctx.lineTo(rwyCorners[2].sx, rwyCorners[2].sy);
-      ctx.stroke();
+      // Distance-faded runway edge lines
+      ctx.lineWidth = 1.9 * dpr;
+      for (const [nearCorner, farCorner] of [[rwyCorners[0], rwyCorners[3]], [rwyCorners[1], rwyCorners[2]]]) {
+        const edgeGrad = ctx.createLinearGradient(nearCorner.sx, nearCorner.sy, farCorner.sx, farCorner.sy);
+        edgeGrad.addColorStop(0, 'rgba(187, 156, 110, 0.85)');
+        edgeGrad.addColorStop(0.55, 'rgba(187, 156, 110, 0.42)');
+        edgeGrad.addColorStop(1, 'rgba(187, 156, 110, 0.05)');
+        ctx.strokeStyle = edgeGrad;
+        ctx.beginPath();
+        ctx.moveTo(nearCorner.sx, nearCorner.sy);
+        ctx.lineTo(farCorner.sx, farCorner.sy);
+        ctx.stroke();
+      }
     }
 
     ctx.strokeStyle = theme.rwyMarking;
     ctx.lineWidth = 1.8 * dpr;
 
     for (const [from, to] of [[-17, -3], [rwyFarZ - 17, rwyFarZ - 3]]) {
+      const fog = 1 - smoothstep(180, 900, Math.max(0, from - cam.z));
+      if (fog <= 0.03) continue;
+      ctx.save();
+      ctx.globalAlpha = fog;
       for (const kx of [-13, -10.4, -7.8, -5.2, -2.6, 2.6, 5.2, 7.8, 10.4, 13]) {
         const p1 = projectPoint({ x: kx, y: 0.01, z: from }, cam, width, height);
         const p2 = projectPoint({ x: kx, y: 0.01, z: to }, cam, width, height);
@@ -1299,26 +1572,41 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
         ctx.lineTo(p2.sx, p2.sy);
         ctx.stroke();
       }
+      ctx.restore();
     }
 
     ctx.lineWidth = 2.4 * dpr;
     drawRunwayNumber3D(ctx, cam, width, height, '36', 26, 17, 4.2, 1);
     drawRunwayNumber3D(ctx, cam, width, height, '18', rwyFarZ - 48, 17, 4.2, -1);
+
+    // Distance-fogged centerline dashes + recessed centerline micro-lights
     ctx.lineWidth = 2.0 * dpr;
     const startDashZ = Math.max(54, Math.floor((cam.z + 2) / 30) * 30);
     for (let dz = startDashZ; dz < Math.min(cam.z + 900, rwyFarZ - 64); dz += 30) {
+      const fog = 1 - smoothstep(150, 860, dz - cam.z);
+      if (fog <= 0.02) continue;
       const p1 = projectPoint({ x: 0, y: 0.01, z: dz }, cam, width, height);
       const p2 = projectPoint({ x: 0, y: 0.01, z: dz + 16 }, cam, width, height);
       if (p1 && p2) {
+        ctx.strokeStyle = `rgba(237, 214, 173, ${(0.88 * fog).toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(p1.sx, p1.sy);
         ctx.lineTo(p2.sx, p2.sy);
         ctx.stroke();
       }
+      const pMid = projectPoint({ x: 0, y: 0.02, z: dz + 23 }, cam, width, height);
+      if (pMid && dz - cam.z < 520) {
+        const cr = clamp(pMid.scale * 0.045, 0.9 * dpr, 2.6 * dpr);
+        drawRadialGlow(ctx, pMid.sx, pMid.sy, cr * 0.5, cr * 3.4,
+          'rgba(255,248,232,0.85)', 'rgba(243,223,185,0.42)', 'rgba(243,223,185,0)', fog * 0.85);
+      }
     }
 
     for (let bz = 140; bz < 1500; bz += 220) {
       if (bz < cam.z + 2 || bz > cam.z + 750) continue;
+      const fog = 1 - smoothstep(140, 720, bz - cam.z);
+      if (fog <= 0.02) continue;
+      ctx.strokeStyle = `rgba(237, 214, 173, ${(0.85 * fog).toFixed(3)})`;
       [-1, 1].forEach(side => {
         [4.5, 6.2, 7.9].forEach(bx => {
           const p1 = projectPoint({ x: side * bx, y: 0.01, z: bz }, cam, width, height);
@@ -1333,27 +1621,87 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       });
     }
 
+    // Runway 36 green threshold lights (visible at start of takeoff roll)
+    if (cam.z < -21) {
+      for (const tx of [-14, -10.5, -7, -3.5, 3.5, 7, 10.5, 14]) {
+        const pThr = projectPoint({ x: tx, y: 0.35, z: -19.5 }, cam, width, height);
+        if (!pThr) continue;
+        const tr = clamp(pThr.scale * 0.075, 1.3 * dpr, 3.6 * dpr);
+        drawRadialGlow(ctx, pThr.sx, pThr.sy, tr * 0.45, tr * 3.8,
+          'rgba(230,255,242,0.95)', 'rgba(75,227,160,0.65)', 'rgba(75,227,160,0)', 0.88);
+      }
+    }
+
+    // Runway edge lights with warm-gold bloom & wet-tarmac surface reflections
     const firstLightZ = Math.max(0, Math.floor((cam.z + 3) / 20) * 20);
-    for (let lz = firstLightZ; lz < cam.z + 380; lz += 20) {
+    for (let lz = firstLightZ; lz < cam.z + 460; lz += 20) {
+      const dist = lz - cam.z;
+      const fog = 1 - smoothstep(140, 450, dist);
+      if (fog <= 0.03) continue;
       [-1, 1].forEach(side => {
         const lx = side * (rwyHalfWidth + 1.2);
         const pBase = projectPoint({ x: lx, y: 0, z: lz }, cam, width, height);
         const pTop = projectPoint({ x: lx, y: 0.55, z: lz }, cam, width, height);
         if (pBase && pTop) {
-          ctx.strokeStyle = theme.secondaryLine;
+          ctx.strokeStyle = `rgba(39, 57, 85, ${(0.85 * fog).toFixed(3)})`;
           ctx.lineWidth = 1.2 * dpr;
           ctx.beginPath();
           ctx.moveTo(pBase.sx, pBase.sy);
           ctx.lineTo(pTop.sx, pTop.sy);
           ctx.stroke();
 
-          const r = Math.max(1.2 * dpr, Math.min(3.5 * dpr, pTop.scale * 0.08));
-          ctx.fillStyle = theme.runwayLight;
+          const r = clamp(pTop.scale * 0.08, 1.15 * dpr, 3.4 * dpr);
+
+          // Subtle champagne-gold reflection streak on runway apron below lamp
+          const reflH = r * 4.5;
+          const reflGrad = ctx.createLinearGradient(pBase.sx, pBase.sy, pBase.sx, pBase.sy + reflH);
+          reflGrad.addColorStop(0, `rgba(245, 207, 134, ${(0.24 * fog).toFixed(3)})`);
+          reflGrad.addColorStop(1, 'rgba(245, 207, 134, 0)');
+          ctx.fillStyle = reflGrad;
           ctx.beginPath();
-          ctx.arc(pTop.sx, pTop.sy, r, 0, Math.PI * 2);
+          ctx.ellipse(pBase.sx, pBase.sy + reflH * 0.35, r * 1.15, reflH * 0.5, 0, 0, Math.PI * 2);
           ctx.fill();
+
+          // Warm outer halo + bright champagne-white lamp core
+          drawRadialGlow(ctx, pTop.sx, pTop.sy, r * 0.65, r * 4.2,
+            'rgba(255,250,234,0.98)', 'rgba(245,207,134,0.58)', 'rgba(245,207,134,0)', fog * 0.95);
         }
       });
+    }
+
+    // Soft dual-layer Nose-Gear Landing Light Cone projected onto runway surface ahead of aircraft
+    if (landingStrength > 0.02 && altMeters < 48) {
+      const coneFade = landingStrength * (1 - smoothstep(0, 45, altMeters));
+      const beamStartZ = acPos.z + 5.2 + altMeters * 1.6;
+      const beamEndZ = beamStartZ + 96 + state.pitchDeg * 4.2;
+      const drawBeamLayer = (nearHalfW, farHalfW, peakAlpha) => {
+        const pNearL = projectPoint({ x: -nearHalfW, y: 0.02, z: beamStartZ }, cam, width, height);
+        const pNearR = projectPoint({ x:  nearHalfW, y: 0.02, z: beamStartZ }, cam, width, height);
+        const pFarR  = projectPoint({ x:  farHalfW,  y: 0.02, z: beamEndZ }, cam, width, height);
+        const pFarL  = projectPoint({ x: -farHalfW,  y: 0.02, z: beamEndZ }, cam, width, height);
+        if (!pNearL || !pNearR || !pFarR || !pFarL) return;
+        const nearMidX = (pNearL.sx + pNearR.sx) * 0.5;
+        const nearMidY = (pNearL.sy + pNearR.sy) * 0.5;
+        const farMidX = (pFarL.sx + pFarR.sx) * 0.5;
+        const farMidY = (pFarL.sy + pFarR.sy) * 0.5;
+        const beamGrad = ctx.createLinearGradient(nearMidX, nearMidY, farMidX, farMidY);
+        beamGrad.addColorStop(0, `rgba(255, 246, 224, ${(peakAlpha * coneFade).toFixed(3)})`);
+        beamGrad.addColorStop(0.45, `rgba(245, 220, 172, ${(peakAlpha * 0.48 * coneFade).toFixed(3)})`);
+        beamGrad.addColorStop(1, 'rgba(245, 220, 172, 0)');
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(pNearL.sx, pNearL.sy);
+        ctx.lineTo(pNearR.sx, pNearR.sy);
+        ctx.lineTo(pFarR.sx, pFarR.sy);
+        ctx.lineTo(pFarL.sx, pFarL.sy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+      drawBeamLayer(1.8, 13.5, 0.09);
+      drawBeamLayer(0.95, 7.2, 0.16);
     }
 
     const glowCenter = projectPoint(acPos, cam, width, height);
@@ -1369,7 +1717,7 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       ctx.restore();
     }
 
-    // 5. Soft Ground Shadow under Aircraft on Runway Surface
+    // 5. Two-Layer Soft Altitude-Aware Ground Shadow on Runway Surface
     const shadowOutlineLocal = [
       { x: 0, y: 0, z: 7.8 },
       { x: 0.9, y: 0, z: 1.5 },
@@ -1386,28 +1734,31 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       { x: -4.65, y: 0, z: -1.45 },
       { x: -0.9, y: 0, z: 1.5 }
     ];
-    const shadowPts = shadowOutlineLocal.map(lp => {
-      const wp = aircraftToWorld(lp.x, lp.y, lp.z, acPos);
-      return projectPoint({ x: wp.x, y: 0.02, z: wp.z }, cam, width, height);
-    }).filter(Boolean);
-
-    if (shadowPts.length > 4) {
-      const shadowAlpha = clamp(0.18 - altMeters * 0.002, 0.03, 0.18);
+    const altSpread = 1 + clamp(altMeters * 0.012, 0, 0.35);
+    const drawGroundShadowLayer = (scaleFactor, alpha) => {
+      const pts = shadowOutlineLocal.map(lp => {
+        const wp = aircraftToWorld(lp.x * scaleFactor, lp.y, lp.z * scaleFactor, acPos);
+        return projectPoint({ x: wp.x, y: 0.02, z: wp.z }, cam, width, height);
+      }).filter(Boolean);
+      if (pts.length <= 4 || alpha <= 0.005) return;
       ctx.save();
-      ctx.fillStyle = '#0f172a';
-      ctx.globalAlpha = shadowAlpha;
+      ctx.fillStyle = '#050b16';
+      ctx.globalAlpha = alpha;
       ctx.beginPath();
-      shadowPts.forEach((sp, idx) => {
+      pts.forEach((sp, idx) => {
         if (idx === 0) ctx.moveTo(sp.sx, sp.sy);
         else ctx.lineTo(sp.sx, sp.sy);
       });
       ctx.closePath();
       ctx.fill();
       ctx.restore();
-    }
+    };
+    const shadowFade = 1 - smoothstep(0, 75, altMeters);
+    drawGroundShadowLayer(1.12 * altSpread, 0.11 * shadowFade);
+    drawGroundShadowLayer(0.98 * altSpread, 0.16 * shadowFade);
 
-    // 6. Unified Depth-Sorted 3D Aircraft Rendering (Colored Livery + Watertight HLR)
-    const renderables = buildAJTRenderables(state, acPos, cam, width, height, theme);
+    // 6. Unified Depth-Sorted 3D Aircraft Rendering (Real-Time 3D Shaded Livery + Watertight HLR)
+    const renderables = buildAJTRenderables(state, acPos, cam, width, height, theme, altMeters, enginePower);
 
     renderables.sort((a, b) => b.depth - a.depth);
 
@@ -1519,16 +1870,24 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
   let lastExhaustFrame = -Infinity;
 
   function renderFrame(now) {
-    const { progress, width: viewportWidth, height: viewportHeight, pixelRatio, gentleMotion } = target;
-    const maxPixels = 950000;
-    const ratio = Math.max(1, Math.min(2, pixelRatio,
-      Math.sqrt(maxPixels / (viewportWidth * viewportHeight))));
+    const { progress, width: viewportWidth, height: viewportHeight, pixelRatio } = target;
+    const area = Math.max(1, viewportWidth * viewportHeight);
+    // Unlock crisp HiDPI / Retina rendering on main scene (redraws only when scrolling/resizing)
+    const ratio = Math.max(1, Math.min(2, pixelRatio, Math.sqrt(2600000 / area)));
     const width = Math.max(1, Math.round(viewportWidth * ratio));
     const height = Math.max(1, Math.round(viewportHeight * ratio));
-    const resized = canvas.width !== width || canvas.height !== height;
+    // Keep animated glow overlay lean while mapping 1:1 to main canvas coordinates
+    const overlayRatio = Math.max(1, Math.min(ratio, Math.sqrt(1200000 / area)));
+    const overlayWidth = Math.max(1, Math.round(viewportWidth * overlayRatio));
+    const overlayHeight = Math.max(1, Math.round(viewportHeight * overlayRatio));
+
+    const resized = canvas.width !== width || canvas.height !== height ||
+      exhaustCanvas.width !== overlayWidth || exhaustCanvas.height !== overlayHeight;
     if (resized) {
-      canvas.width = exhaustCanvas.width = width;
-      canvas.height = exhaustCanvas.height = height;
+      canvas.width = width;
+      canvas.height = height;
+      exhaustCanvas.width = overlayWidth;
+      exhaustCanvas.height = overlayHeight;
     }
     const moved = resized || renderedProgress !== progress;
     if (moved) {
@@ -1538,9 +1897,9 @@ function createAjtRenderer(canvas, exhaustCanvas, colors) {
       renderedProgress = progress;
     }
     const p = state.progress;
-    if (moved || now - lastExhaustFrame >= 32) {
+    if (moved || now - lastExhaustFrame >= 16) {
       const power = .30 + .70 * smoothstep(.025, .32, p) - .52 * smoothstep(.78, 1, p);
-      drawExhaust(now, power, gentleMotion);
+      drawExhaust(now, power);
       lastExhaustFrame = now;
     }
     frame = requestAnimationFrame(renderFrame);
@@ -1568,7 +1927,6 @@ function createAjtScene(canvas, exhaustCanvas) {
     navy: pageColors.getPropertyValue('--bg-navy').trim() || '#111c30',
     light: pageColors.getPropertyValue('--glow-hero').trim() || 'rgba(71,101,163,.22)',
   };
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let worker;
   if (typeof Worker === 'function' && typeof canvas.transferControlToOffscreen === 'function') {
     try {
@@ -1640,18 +1998,14 @@ function createAjtScene(canvas, exhaustCanvas) {
 
   function update(progress, visible, width, height) {
     const pixelRatio = window.devicePixelRatio || 1;
-    const gentleMotion = motion.matches;
     if (latest && latest.progress === progress && latest.visible === visible &&
         latest.width === width && latest.height === height &&
-        latest.pixelRatio === pixelRatio && latest.gentleMotion === gentleMotion) return;
-    latest = { progress, visible, width, height, pixelRatio, gentleMotion };
+        latest.pixelRatio === pixelRatio) return;
+    latest = { progress, visible, width, height, pixelRatio };
     if (worker) sendLatest();
     else if (renderer) renderer.update(latest);
   }
 
-  motion.addEventListener('change', () => {
-    if (latest) update(latest.progress, latest.visible, latest.width, latest.height);
-  });
   return { update };
 }
 

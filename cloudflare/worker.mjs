@@ -1,6 +1,4 @@
 const originHost = "rocafa-origin.studioxuan.qzz.io";
-const canonicalHost = "rocafa.2027.studioxuan.qzz.io";
-const legacyHost = "rocafa.2026.studioxuan.qzz.io";
 
 const securityHeaders = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
@@ -16,21 +14,6 @@ export default {
       return new Response(null, {
         status: 405,
         headers: { Allow: "GET, HEAD", ...securityHeaders },
-      });
-    }
-
-    const incoming = new URL(request.url);
-    if (incoming.host === legacyHost) {
-      const target = new URL(request.url);
-      target.protocol = "https:";
-      target.host = canonicalHost;
-      return new Response(null, {
-        status: 301,
-        headers: {
-          Location: target.toString(),
-          "Cache-Control": "public, max-age=3600",
-          ...securityHeaders,
-        },
       });
     }
 

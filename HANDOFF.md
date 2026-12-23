@@ -1,4 +1,4 @@
-2026-12-23T09:50+08:00
+2026-12-23T09:53+08:00
 
 # 《越境·寰宇》空軍官校禮儀示範晚會維護交接
 
@@ -6,12 +6,12 @@
 
 ## 本輪變更
 
-晚會改至 **2027 年 3 月 19 日（五）18:00–22:00**，沿用空軍軍官學校、原 Google 表單，官方 IG 更新為 @rocafa_2027。首頁、票券、倒數、行事曆、活動文案及分享圖已同步。所有品牌主視覺、頁首圖示、主題發布圖與分享圖均已透過 Nano Banana 原生改為 2027 年份並移除原本的網頁疊字覆蓋（`.event-mark`）；紀念票券已升級為 Nano Banana 方案 A 深藍星空燙金頭等艙登機證（`ticket-watermark.webp`），搭配香檳金逆光聚光燈、金屬亮邊、3D 透視偏轉與 3D 撕票剝離（並依需求保留完整全站轉場與動畫、不受系統減少動態偏好影響）。已完成全站效能、SEO 與介面細節打磨（`?v=20270319-polish`：favicon、字型 preload、`defer`、Event JSON-LD、`color-scheme: dark`、`touch-action`、彈窗 `overscroll-behavior`、safe-area、`translate="no"`、背景分頁倒數節電，以及 `cloudflare/worker.mjs` 安全標頭與 2026 舊網域 301 轉址）。移除藝人區、公告卡片及相關宣傳，新增 [London Airlines](https://www.instagram.com/p/DhK-iPjEgwm/) 旗隊、樂隊雙圖，現有五篇航誌。專案文件集中至 `docs/`，非發佈素材與 2026 歷史檔已整理至 `assets/materials/source/` 與 `assets/archive/`，完整保留發佈白名單 17 檔路徑。
+晚會改至 **2027 年 3 月 19 日（五）18:00–22:00**，沿用空軍軍官學校、原 Google 表單，官方 IG 更新為 @rocafa_2027。首頁、票券、倒數、行事曆、活動文案及分享圖已同步。所有品牌主視覺、頁首圖示、主題發布圖與分享圖均已透過 Nano Banana 原生改為 2027 年份並移除原本的網頁疊字覆蓋（`.event-mark`）；紀念票券已升級為 Nano Banana 方案 A 深藍星空燙金頭等艙登機證（`ticket-watermark.webp`），搭配香檳金逆光聚光燈、金屬亮邊、3D 透視偏轉與 3D 撕票剝離（並依需求保留完整全站轉場與動畫、不受系統減少動態偏好影響）。已完成全站效能、SEO 與介面細節打磨（`?v=20270319-polish`：favicon、字型 preload、`defer`、Event JSON-LD、`color-scheme: dark`、`touch-action`、彈窗 `overscroll-behavior`、safe-area、`translate="no"`、背景分頁倒數節電，以及 `cloudflare/worker.mjs` 邊緣安全標頭）。移除藝人區、公告卡片及相關宣傳，新增 [London Airlines](https://www.instagram.com/p/DhK-iPjEgwm/) 旗隊、樂隊雙圖，現有五篇航誌。專案文件集中至 `docs/`，非發佈素材與 2026 歷史檔已整理至 `assets/materials/source/` 與 `assets/archive/`，完整保留發佈白名單 17 檔路徑。
 
 ## 接手順序
 
 1. 2027 新版已上線至新伺服器 `100.116.137.46`（`/srv/projects/rocafa_2027/`、`rocafa-origin` 容器）；GitHub 倉庫、伺服器目錄、Homepage 監控與正式網域均已遷移至 `rocafa_2027`／`rocafa.2027.studioxuan.qzz.io`，行事曆 UID 更新為 `rocafa-2027-ball@rocafa.edu.tw`。
-2. Cloudflare Worker 已正式遷移至 **`rocafa-2027`**（`compatibility_date: 2026-12-23`，已啟用 Logs 與 Traces 觀測，並停用刪除舊 Worker `rocafa-2026`），同時掛載 `rocafa.2027.studioxuan.qzz.io`（提供正式站與 5 項安全標頭）及 `rocafa.2026.studioxuan.qzz.io`（`301` 永久轉址至 2027 並保留路徑與查詢參數），詳見[部署交接](docs/部署交接.md)。
+2. Cloudflare Worker 已正式遷移至 **`rocafa-2027`**（`compatibility_date: 2026-12-23`，已啟用 Logs 與 Traces 觀測），僅掛載正式網域 `rocafa.2027.studioxuan.qzz.io`（提供正式站與 5 項安全標頭）；舊 Worker `rocafa-2026` 與舊網域 `rocafa.2026.studioxuan.qzz.io`（含 DNS 紀錄）均已完全移除，詳見[部署交接](docs/部署交接.md)。
 3. 參考[全站檢查](docs/全站檢查.md)，複核表單、接駁、報名截止與節目時間。表單仍含節日文案，需由主辦方核對，未送出測試資料。已下載舊行事曆的訪客需重新匯入並確認日期。
 4. 開場後倒數會歸零，報名按鈕仍可使用。截止後的按鈕狀態與活動結束文案需另行決定。
 

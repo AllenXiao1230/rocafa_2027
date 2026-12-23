@@ -476,7 +476,7 @@ main > .cream-section {
   display: grid;
   justify-items: center;
   gap: 0.45rem;
-  margin-top: clamp(-0.4rem, -1svh, 0rem);
+  margin-top: clamp(2.25rem, 8.5svh, 5rem);
   font-size: 0.8rem;
   pointer-events: none;
 }

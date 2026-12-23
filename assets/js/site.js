@@ -464,7 +464,7 @@
     if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
       var sensorPermissionDone = false;
       var sensorPermissionPending = false;
-      var gestureEvents = ['touchend', 'pointerup', 'click'];
+      var gestureEvents = ['touchstart', 'pointerdown', 'touchend', 'click'];
       var detachGestureTriggers = function () {
         gestureEvents.forEach(function (evt) {
           window.removeEventListener(evt, requestSensorPermission, true);

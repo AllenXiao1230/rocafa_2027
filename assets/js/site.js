@@ -18,11 +18,11 @@
   mobileMenuBtn.addEventListener('click', function () {
     setMobileMenu(mobileMenu.hidden);
   });
-  document.querySelectorAll('.mobile-nav-link, .header-register-button').forEach(function (link) {
+  document.querySelectorAll('.mobile-nav-link, .header-register-button, .hero-quick-jump').forEach(function (link) {
     link.addEventListener('click', function () {
       setMobileMenu(false);
-      var destination = document.querySelector(link.hash);
-      destination.focus({ preventScroll: true });
+      var destination = link.hash && document.querySelector(link.hash);
+      if (destination) destination.focus({ preventScroll: true });
     });
   });
   mobileMenu.querySelectorAll('a').forEach(function (link) {
@@ -70,11 +70,11 @@
   var takeoffCaption = takeoffScene.querySelector('.takeoff-caption');
   var mottoScene = opening.querySelector('.ball-motto');
   var mottoStage = mottoScene.querySelector('.motto-stage');
-  var takeoffRenderer = typeof createAjtScene === 'function' && createAjtScene(
-    takeoffScene.querySelector('.takeoff-flight'),
-    takeoffScene.querySelector('.takeoff-exhaust')
-  );
-  takeoffScene.hidden = !takeoffRenderer;
+  var ajtScriptUrl = (document.currentScript && document.currentScript.dataset.ajtSrc) || 'assets/js/ajt-scene.js?v=20270319-ajt-b';
+  var takeoffRenderer = null;
+  var ajtLoadStarted = false;
+  var ajtUnavailable = false;
+  takeoffScene.hidden = false;
 
   // Distances are expressed as fractions of one stable stage height.
   var titlePhase = { layer: opening.querySelector('.hero-copy'), enter: 0, hold: 0.14, exit: 0.24 };
@@ -83,9 +83,53 @@
   var countdownPhase = { layer: opening.querySelector('.countdown'), enter: 0.24, hold: 0.40, exit: 0.24 };
   var takeoffPhase = { layer: takeoffScene, enter: 0.25, hold: 1.17, exit: 0.25 };
   var mottoPhase = { layer: mottoScene, enter: 0.25, hold: 0.64, exit: 0.22 };
-  var openingPhases = [titlePhase, logoPhase, ticketPhase, countdownPhase];
-  if (takeoffRenderer) openingPhases.push(takeoffPhase);
-  openingPhases.push(mottoPhase);
+  var openingPhases = [titlePhase, logoPhase, ticketPhase, countdownPhase, takeoffPhase, mottoPhase];
+
+  function disableTakeoffScene() {
+    if (ajtUnavailable) return;
+    ajtUnavailable = true;
+    takeoffRenderer = null;
+    takeoffScene.hidden = true;
+    var idx = openingPhases.indexOf(takeoffPhase);
+    if (idx !== -1) {
+      openingPhases.splice(idx, 1);
+      measureOpening();
+    }
+  }
+
+  function initTakeoffRenderer() {
+    if (takeoffRenderer || ajtUnavailable) return;
+    if (typeof createAjtScene !== 'function') {
+      disableTakeoffScene();
+      return;
+    }
+    takeoffRenderer = createAjtScene(
+      takeoffScene.querySelector('.takeoff-flight'),
+      takeoffScene.querySelector('.takeoff-exhaust')
+    );
+    if (!takeoffRenderer) {
+      disableTakeoffScene();
+      return;
+    }
+    takeoffScene.hidden = false;
+    lastPosition = undefined;
+    queueSceneUpdate();
+  }
+
+  function loadAjtScene() {
+    if (ajtLoadStarted || takeoffRenderer || ajtUnavailable) return;
+    ajtLoadStarted = true;
+    if (typeof createAjtScene === 'function') {
+      initTakeoffRenderer();
+      return;
+    }
+    var script = document.createElement('script');
+    script.src = ajtScriptUrl;
+    script.async = true;
+    script.onload = initTakeoffRenderer;
+    script.onerror = disableTakeoffScene;
+    document.head.appendChild(script);
+  }
 
   var sceneFrame = 0;
   var openingStart = 0;
@@ -233,6 +277,8 @@
       var flight = limitProgress((position - flightStart) / (takeoffPhase.end - flightStart));
       takeoffCaption.style.setProperty('--caption-opacity', easeScene((flight - 0.65) / 0.17));
       takeoffRenderer.update(flight, takeoffPhase.opacity > 0, openingWidth, openingHeight);
+    } else if (!ajtLoadStarted && position > 10) {
+      loadAjtScene();
     }
   }
 
@@ -242,6 +288,11 @@
 
   main.classList.add('has-scroll-scenes');
   measureOpening();
+  if ('requestIdleCallback' in window) {
+    window.requestIdleCallback(loadAjtScene, { timeout: 1800 });
+  } else {
+    setTimeout(loadAjtScene, 1500);
+  }
   if ('ResizeObserver' in window) {
     var openingObserver = new ResizeObserver(measureOpening);
     openingObserver.observe(openingStage);
@@ -272,14 +323,26 @@
     });
   }
 
-  var targetTime = new Date(document.querySelector('.hero-details time').dateTime).getTime();
+  // 活動四階段時程：主辦方確認報名截止時間後，於 registrationDeadline 填入 ISO 8601 字串（如 '2027-03-10T23:59:59+08:00'）即可自動啟用截止狀態。
+  var eventSchedule = {
+    registrationDeadline: null,
+    start: document.querySelector('.hero-details time').dateTime,
+    end: '2027-03-19T22:00:00+08:00'
+  };
+  var deadlineTime = eventSchedule.registrationDeadline ? new Date(eventSchedule.registrationDeadline).getTime() : null;
+  var targetTime = new Date(eventSchedule.start).getTime();
+  var endTime = new Date(eventSchedule.end).getTime();
   var elDays = document.getElementById('cd-days');
   var elHours = document.getElementById('cd-hours');
   var elMinutes = document.getElementById('cd-minutes');
   var elSeconds = document.getElementById('cd-seconds');
   var elNote = document.getElementById('cd-status-note');
+  var protocolStatusNote = document.getElementById('protocol-status-note');
+  var protocolRegisterBtn = document.getElementById('protocol-register-btn');
+  var currentEventPhase = null;
 
   var countdownTimer;
+  var phaseTransitionTimer;
 
   function pad2(n) { return String(n).padStart(2, '0'); }
 
@@ -288,15 +351,89 @@
     if (element.textContent !== text) element.textContent = text;
   }
 
+  function resolveEventPhase(now) {
+    if (now >= endTime) return 'ended';
+    if (now >= targetTime) return 'live';
+    if (deadlineTime && now >= deadlineTime) return 'closed';
+    return 'open';
+  }
+
+  function applyEventPhase(phase) {
+    if (currentEventPhase === phase) return;
+    currentEventPhase = phase;
+    if (phase === 'open') {
+      if (protocolStatusNote) protocolStatusNote.hidden = true;
+      return;
+    }
+    if (phase === 'closed') {
+      elNote.textContent = '報名已截止，期待於 3 月 19 日與您相見。';
+      if (protocolStatusNote) {
+        protocolStatusNote.textContent = '本屆網路報名已截止，已報名者請留意官方 IG 通知。';
+        protocolStatusNote.hidden = false;
+      }
+      if (protocolRegisterBtn) {
+        protocolRegisterBtn.textContent = '報名已截止';
+        protocolRegisterBtn.setAttribute('aria-disabled', 'true');
+        protocolRegisterBtn.removeAttribute('href');
+        protocolRegisterBtn.classList.add('is-phase-closed');
+      }
+    } else if (phase === 'live') {
+      elNote.textContent = '晚會進行中（18:00–22:00），祝您有個難忘的夜晚。';
+      if (registerLink) registerLink.textContent = '晚會進行中';
+      if (protocolStatusNote) {
+        protocolStatusNote.textContent = '晚會已正式開場，現場依報名名單與法定證件入場。';
+        protocolStatusNote.hidden = false;
+      }
+      if (protocolRegisterBtn) {
+        protocolRegisterBtn.textContent = '晚會進行中（已停止報名）';
+        protocolRegisterBtn.setAttribute('aria-disabled', 'true');
+        protocolRegisterBtn.removeAttribute('href');
+        protocolRegisterBtn.classList.add('is-phase-closed');
+      }
+    } else if (phase === 'ended') {
+      elNote.textContent = '2027《越境·寰宇》已圓滿結束，感謝每一份星光與同行。';
+      if (registerLink) {
+        registerLink.textContent = '查看寰宇航誌';
+        registerLink.setAttribute('href', '#journal');
+      }
+      if (protocolStatusNote) {
+        protocolStatusNote.textContent = '2027《越境·寰宇》已圓滿結束，歡迎前往官方 IG 查看活動花絮。';
+        protocolStatusNote.hidden = false;
+      }
+      if (protocolRegisterBtn) {
+        protocolRegisterBtn.textContent = '本屆晚會已結束';
+        protocolRegisterBtn.setAttribute('aria-disabled', 'true');
+        protocolRegisterBtn.removeAttribute('href');
+        protocolRegisterBtn.classList.add('is-phase-closed');
+      }
+    }
+  }
+
+  function scheduleNextPhaseCheck(now) {
+    if (phaseTransitionTimer) {
+      clearTimeout(phaseTransitionTimer);
+      phaseTransitionTimer = 0;
+    }
+    var nextMark = now < targetTime ? targetTime : (now < endTime ? endTime : null);
+    if (!nextMark) return;
+    var wait = nextMark - now;
+    if (wait > 0 && wait <= 2147483000) {
+      phaseTransitionTimer = setTimeout(updateCountdown, wait + 250);
+    }
+  }
+
   function updateCountdown() {
-    var diff = targetTime - Date.now();
+    var now = Date.now();
+    var phase = resolveEventPhase(now);
+    applyEventPhase(phase);
+    var diff = targetTime - now;
     if (diff <= 0) {
       elDays.textContent = '00';
       elHours.textContent = '00';
       elMinutes.textContent = '00';
       elSeconds.textContent = '00';
-      elNote.textContent = '啟航倒數已結束。';
       stopCountdown();
+      scheduleNextPhaseCheck(now);
       return;
     }
     setCountdownValue(elDays, Math.floor(diff / 86400000));
@@ -417,7 +554,7 @@
   }
 
   connectDialog('open-kv-modal-btn', 'ROCAFA 2027', '《越境·寰宇》主視覺', '<img class="modal-key-visual" src="assets/materials/brand/hero-watermark.webp?v=20270319-logo" width="768" height="768" alt="金色星軌環繞地球與共舞的身影"><p>午夜深藍星河與香檳金星軌環繞共舞的身影，呼應《越境·寰宇》的晚會主題。</p>');
-  connectDialog('open-transit-modal-btn', 'ROCAFA 2027', '交通方式與接駁說明', '<p><strong>大會接駁專車</strong>：填表時選擇接駁車，當日於高雄捷運紅線 R24 岡山高醫站搭車。詳細班次以官方公告為準。</p><p><strong>自行前往</strong>：導航至高雄市岡山區介壽西路 1 號（空軍軍官學校）。入場請出示法定身分證件正本。</p>');
+  connectDialog('open-transit-modal-btn', 'ROCAFA 2027', '交通方式與接駁說明', '<p><strong>大會接駁專車</strong>：填表時選擇接駁車，當日於高雄捷運紅線 R24 岡山高醫站搭車。詳細班次以官方公告為準。</p><p><strong>自行前往</strong>：導航至高雄市岡山區介壽西路 1 號（空軍軍官學校）。入場請出示法定身分證件正本。</p><div class="modal-map-links"><a class="btn-outline" href="https://www.google.com/maps/search/?api=1&query=%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%A9%BA%E8%BB%8D%E8%BB%8D%E5%AE%98%E5%AD%B8%E6%A0%A1" target="_blank" rel="noopener noreferrer">在 Google 地圖開啟空軍軍官學校</a><a class="btn-outline" href="https://www.google.com/maps/search/?api=1&query=%E9%AB%98%E9%9B%84%E6%8D%B7%E9%81%8B%E5%B2%A1%E5%B1%B1%E9%AB%98%E9%86%AB%E7%AB%99" target="_blank" rel="noopener noreferrer">在 Google 地圖開啟岡山高醫站（R24）</a></div>');
 
   closeModalBtn.addEventListener('click', function () { modal.close(); });
   modalOkBtn.addEventListener('click', function () { modal.close(); });
@@ -426,9 +563,16 @@
   });
   modal.addEventListener('keydown', function (event) {
     if (event.key !== 'Tab') return;
-    var first = event.shiftKey ? modalOkBtn : closeModalBtn;
-    var last = event.shiftKey ? closeModalBtn : modalOkBtn;
-    if (document.activeElement === last) {
+    var focusables = Array.from(modal.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter(function (el) { return !el.hidden && el.offsetParent !== null; });
+    if (!focusables.length) return;
+    var first = focusables[0];
+    var last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
       event.preventDefault();
       first.focus();
     }

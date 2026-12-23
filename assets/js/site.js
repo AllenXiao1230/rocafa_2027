@@ -50,21 +50,27 @@
   var ticketPlane = opening.querySelector('.tear-ticket-plane');
   var ticketTab = opening.querySelector('.tear-ticket-tab');
   var ticketArrival = opening.querySelector('.ticket-stage .scene-arrival');
+  var ticketSensorBtn = document.getElementById('ticket-sensor-btn');
   var ticketBaseRx = 6;
   var ticketBaseRy = -6;
   var ticketBaseRz = -2.5;
-  var ticketBaseGx = 34;
-  var ticketBaseGy = 28;
+  var ticketBaseLx = -0.35;
+  var ticketBaseLy = -0.25;
   var ticketTiltRx = 0;
   var ticketTiltRy = 0;
   var ticketTargetRx = 0;
   var ticketTargetRy = 0;
-  var ticketPointerActive = false;
-  var ticketTargetGx = 50;
-  var ticketTargetGy = 50;
-  var ticketCurGx = 34;
-  var ticketCurGy = 28;
+  var ticketInputMode = 'scroll'; // 'scroll' | 'mouse' | 'sensor'
+  var ticketLightX = -0.35;
+  var ticketLightY = -0.25;
+  var ticketTargetLx = -0.35;
+  var ticketTargetLy = -0.25;
   var ticketTiltFrame = 0;
+  var ticketLastFrameTime = 0;
+  var sensorActive = false;
+  var sensorBaseX = null;
+  var sensorBaseY = null;
+  var sensorListening = false;
   var countdownArrival = opening.querySelector('.countdown-stage .scene-arrival');
   var takeoffScene = opening.querySelector('.takeoff-scene');
   var takeoffCaption = takeoffScene.querySelector('.takeoff-caption');
@@ -174,47 +180,109 @@
     return easeScene((position - phase.start) / (phase.enterEnd - phase.start));
   }
 
+  function clampUnit(value) {
+    return Math.max(-1, Math.min(1, value));
+  }
+
   function applyTicket3D() {
     var rx = ticketBaseRx + ticketTiltRx;
     var ry = ticketBaseRy + ticketTiltRy;
     var rz = ticketBaseRz;
-    var tiltEnergy = Math.min(1, Math.hypot(rx, ry) / 16);
-    var sheenAngle = 116 - ry * 1.15 + rx * 0.45;
-    var sheen = 0.72 + tiltEnergy * 0.34;
-    var foil = 0.58 + tiltEnergy * 0.42;
+
+    // 3D surface normal N for rotateX(rx) rotateY(ry)
+    var radX = rx * (Math.PI / 180);
+    var radY = ry * (Math.PI / 180);
+    var nx = Math.sin(radY);
+    var ny = -Math.sin(radX) * Math.cos(radY);
+    var nz = Math.cos(radX) * Math.cos(radY);
+
+    // Real-time incident light vector L (driven by mouse on desktop, physical sensor on mobile, or scroll baseline)
+    var lx = ticketLightX * 1.15;
+    var ly = ticketLightY * 1.0;
+    var lz = 1.25;
+    var lLen = Math.hypot(lx, ly, lz);
+    lx /= lLen;
+    ly /= lLen;
+    lz /= lLen;
+
+    // Blinn-Phong half-vector H = normalize(L + V), V = (0, 0, 1)
+    var hx = lx;
+    var hy = ly;
+    var hz = lz + 1;
+    var hLen = Math.hypot(hx, hy, hz);
+    hx /= hLen;
+    hy /= hLen;
+    hz /= hLen;
+
+    var ndoth = Math.max(0, nx * hx + ny * hy + nz * hz);
+    var ndotl = Math.max(0, nx * lx + ny * ly + nz * lz);
+    var fresnel = Math.pow(Math.max(0, 1 - nz), 1.35);
+
+    // Optical specular reflection point on the card plane (full 2D X/Y movement)
+    var glareX = Math.max(-12, Math.min(112, 50 + ticketLightX * 48 - nx * 28));
+    var glareY = Math.max(-12, Math.min(112, 50 + ticketLightY * 46 - ny * 26));
+    var fillX = Math.max(-10, Math.min(110, 100 - glareX * 0.82));
+    var fillY = Math.max(-10, Math.min(110, 100 - glareY * 0.78));
+
+    // Dynamic 360-degree Lambertian shading direction + soft foil sheen angle
+    var shadeRad = Math.atan2(ly - ny * 0.55, lx - nx * 0.55);
+    var shadeAngle = (shadeRad * (180 / Math.PI)) + 90;
+    var sheenAngle = 114 - ry * 1.35 + rx * 0.55 + ticketLightX * 14;
+
+    var sheen = 0.54 + Math.pow(ndoth, 1.8) * 0.36 + fresnel * 0.14;
+    var foil = 0.36 + Math.pow(ndoth, 2.4) * 0.44 + ndotl * 0.14 + fresnel * 0.22;
+
     ticketPlane.style.setProperty('--ticket-rx', rx.toFixed(2) + 'deg');
     ticketPlane.style.setProperty('--ticket-ry', ry.toFixed(2) + 'deg');
     ticketPlane.style.setProperty('--ticket-rz', rz.toFixed(2) + 'deg');
-    ticketPlane.style.setProperty('--ticket-glare-x', ticketCurGx.toFixed(1) + '%');
-    ticketPlane.style.setProperty('--ticket-glare-y', ticketCurGy.toFixed(1) + '%');
+    ticketPlane.style.setProperty('--ticket-glare-x', glareX.toFixed(1) + '%');
+    ticketPlane.style.setProperty('--ticket-glare-y', glareY.toFixed(1) + '%');
+    ticketPlane.style.setProperty('--ticket-fill-x', fillX.toFixed(1) + '%');
+    ticketPlane.style.setProperty('--ticket-fill-y', fillY.toFixed(1) + '%');
     ticketPlane.style.setProperty('--ticket-sheen-angle', sheenAngle.toFixed(1) + 'deg');
-    ticketPlane.style.setProperty('--ticket-sheen', sheen.toFixed(3));
-    ticketPlane.style.setProperty('--ticket-foil', foil.toFixed(3));
+    ticketPlane.style.setProperty('--ticket-shade-angle', shadeAngle.toFixed(1) + 'deg');
+    ticketPlane.style.setProperty('--ticket-sheen', Math.min(1.08, sheen).toFixed(3));
+    ticketPlane.style.setProperty('--ticket-foil', Math.min(1.05, foil).toFixed(3));
   }
 
-  function stepTicketTilt() {
+  function stepTicketTilt(now) {
     ticketTiltFrame = 0;
-    var goalRx = ticketPointerActive ? ticketTargetRx : 0;
-    var goalRy = ticketPointerActive ? ticketTargetRy : 0;
-    var goalGx = ticketPointerActive ? ticketTargetGx : ticketBaseGx;
-    var goalGy = ticketPointerActive ? ticketTargetGy : ticketBaseGy;
-    ticketTiltRx += (goalRx - ticketTiltRx) * 0.14;
-    ticketTiltRy += (goalRy - ticketTiltRy) * 0.14;
-    ticketCurGx += (goalGx - ticketCurGx) * 0.14;
-    ticketCurGy += (goalGy - ticketCurGy) * 0.14;
+    var dt = ticketLastFrameTime ? Math.min(0.05, (now - ticketLastFrameTime) / 1000) : 0.016;
+    ticketLastFrameTime = now;
+
+    var interactive = ticketInputMode !== 'scroll';
+    var goalRx = interactive ? ticketTargetRx : 0;
+    var goalRy = interactive ? ticketTargetRy : 0;
+    var goalLx = interactive ? ticketTargetLx : ticketBaseLx;
+    var goalLy = interactive ? ticketTargetLy : ticketBaseLy;
+
+    // Frame-rate independent exponential smoothing (silky on 60Hz & 120Hz displays)
+    var rate = ticketInputMode === 'sensor' ? 10 : 8.5;
+    var alpha = 1 - Math.exp(-dt * rate);
+
+    ticketTiltRx += (goalRx - ticketTiltRx) * alpha;
+    ticketTiltRy += (goalRy - ticketTiltRy) * alpha;
+    ticketLightX += (goalLx - ticketLightX) * alpha;
+    ticketLightY += (goalLy - ticketLightY) * alpha;
     applyTicket3D();
+
     if (
-      Math.abs(goalRx - ticketTiltRx) > 0.04 ||
-      Math.abs(goalRy - ticketTiltRy) > 0.04 ||
-      Math.abs(goalGx - ticketCurGx) > 0.15 ||
-      Math.abs(goalGy - ticketCurGy) > 0.15
+      Math.abs(goalRx - ticketTiltRx) > 0.03 ||
+      Math.abs(goalRy - ticketTiltRy) > 0.03 ||
+      Math.abs(goalLx - ticketLightX) > 0.002 ||
+      Math.abs(goalLy - ticketLightY) > 0.002
     ) {
       ticketTiltFrame = requestAnimationFrame(stepTicketTilt);
+    } else {
+      ticketLastFrameTime = 0;
     }
   }
 
   function queueTicketTilt() {
-    if (!ticketTiltFrame) ticketTiltFrame = requestAnimationFrame(stepTicketTilt);
+    if (!ticketTiltFrame) {
+      ticketLastFrameTime = performance.now();
+      ticketTiltFrame = requestAnimationFrame(stepTicketTilt);
+    }
   }
 
   function updateTicketTear(position) {
@@ -268,11 +336,11 @@
     ticketBaseRx = 18 * (1 - ticketIn) + 5.5 - 12 * ticketOut;
     ticketBaseRy = -12 * (1 - ticketIn) + (-5.5 + 11 * ticketHold);
     ticketBaseRz = -2.5 + 1.2 * (1 - ticketIn);
-    ticketBaseGx = 12 + ticketHold * 76;
-    ticketBaseGy = 24 + Math.sin(ticketHold * Math.PI) * 26;
-    if (!ticketPointerActive) {
-      ticketCurGx = ticketBaseGx;
-      ticketCurGy = ticketBaseGy;
+    ticketBaseLx = -0.68 + ticketHold * 1.36;
+    ticketBaseLy = -0.34 + Math.sin(ticketHold * Math.PI) * 0.42;
+    if (ticketInputMode === 'scroll') {
+      ticketLightX = ticketBaseLx;
+      ticketLightY = ticketBaseLy;
     }
     applyTicket3D();
     countdownArrival.style.transform = 'translate3d(0, ' + countdownOffset + 'px, 0) scale(' + (0.90 + 0.10 * countdownIn) + ')';
@@ -314,25 +382,116 @@
   }
   window.addEventListener('scroll', queueSceneUpdate, { passive: true });
   window.addEventListener('pageshow', measureOpening);
-  if (matchMedia('(hover: hover)').matches) {
-    openingStage.addEventListener('pointermove', function (event) {
-      if (event.pointerType !== 'mouse' || !(ticketPhase.opacity > 0.15)) return;
-      var rect = ticketPlane.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      var nx = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2));
-      var ny = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2));
-      ticketPointerActive = true;
-      ticketTargetRy = nx * 10;
-      ticketTargetRx = -ny * 8;
-      ticketTargetGx = 50 + nx * 44;
-      ticketTargetGy = 50 + ny * 36;
+  // Desktop: real-time 3D reflection driven directly by viewport mouse position.
+  var hasFinePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (hasFinePointer) {
+    window.addEventListener('pointermove', function (event) {
+      if (event.pointerType !== 'mouse' || !(ticketPhase.opacity > 0.05)) return;
+      var stageRect = openingStage.getBoundingClientRect();
+      if (!stageRect.width || !stageRect.height) return;
+      var cx = stageRect.left + stageRect.width * 0.5;
+      var cy = stageRect.top + stageRect.height * 0.5;
+      var spanX = Math.max(280, Math.min(stageRect.width * 0.46, 520));
+      var spanY = Math.max(180, Math.min(stageRect.height * 0.42, 340));
+      var mx = clampUnit((event.clientX - cx) / spanX);
+      var my = clampUnit((event.clientY - cy) / spanY);
+      ticketInputMode = 'mouse';
+      ticketTargetRy = mx * 11;
+      ticketTargetRx = -my * 8.5;
+      ticketTargetLx = mx;
+      ticketTargetLy = my;
       queueTicketTilt();
     }, { passive: true });
-    openingStage.addEventListener('pointerleave', function () {
-      if (!ticketPointerActive) return;
-      ticketPointerActive = false;
+    document.addEventListener('pointerleave', function () {
+      if (ticketInputMode !== 'mouse') return;
+      ticketInputMode = 'scroll';
       queueTicketTilt();
     });
+  }
+
+  // Mobile: real-time physical reflection driven by DeviceOrientationEvent sensor.
+  function onDeviceOrientation(event) {
+    if (event.beta == null || event.gamma == null) return;
+    if (!sensorActive) {
+      sensorActive = true;
+      if (ticketSensorBtn) ticketSensorBtn.hidden = true;
+    }
+    if (!(ticketPhase.opacity > 0.05)) return;
+
+    var screenAngle = (screen.orientation && typeof screen.orientation.angle === 'number')
+      ? screen.orientation.angle
+      : (typeof window.orientation === 'number' ? window.orientation : 0);
+    var normAngle = ((screenAngle % 360) + 360) % 360;
+    var tiltX = event.gamma;
+    var tiltY = event.beta;
+    if (normAngle === 90) {
+      tiltX = event.beta;
+      tiltY = -event.gamma;
+    } else if (normAngle === 270) {
+      tiltX = -event.beta;
+      tiltY = event.gamma;
+    } else if (normAngle === 180) {
+      tiltX = -event.gamma;
+      tiltY = -event.beta;
+    }
+
+    if (sensorBaseX === null || sensorBaseY === null) {
+      sensorBaseX = tiltX;
+      sensorBaseY = tiltY;
+    } else {
+      // Very gentle posture drift adaptation so the reflection stays centered when posture shifts.
+      sensorBaseY += (tiltY - sensorBaseY) * 0.004;
+    }
+
+    var sx = clampUnit((tiltX - sensorBaseX) / 28);
+    var sy = clampUnit((tiltY - sensorBaseY) / 24);
+    ticketInputMode = 'sensor';
+    ticketTargetRy = sx * 12;
+    ticketTargetRx = -sy * 9.5;
+    ticketTargetLx = -sx;
+    ticketTargetLy = clampUnit(-sy - 0.12);
+    queueTicketTilt();
+  }
+
+  function startOrientationSensor() {
+    if (sensorListening) return;
+    sensorListening = true;
+    window.addEventListener('deviceorientation', onDeviceOrientation, { passive: true });
+    window.addEventListener('orientationchange', function () {
+      sensorBaseX = null;
+      sensorBaseY = null;
+    });
+  }
+
+  var isTouchDevice = matchMedia('(hover: none), (pointer: coarse)').matches;
+  if (isTouchDevice && typeof window.DeviceOrientationEvent !== 'undefined') {
+    if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+      if (ticketSensorBtn) ticketSensorBtn.hidden = false;
+      var requestSensorPermission = function () {
+        window.DeviceOrientationEvent.requestPermission()
+          .then(function (state) {
+            if (state === 'granted') {
+              if (ticketSensorBtn) ticketSensorBtn.hidden = true;
+              startOrientationSensor();
+            } else if (ticketSensorBtn) {
+              ticketSensorBtn.hidden = true;
+            }
+          })
+          .catch(function () {
+            // Keep button available if gesture context was rejected.
+          });
+      };
+      if (ticketSensorBtn) {
+        ticketSensorBtn.addEventListener('click', requestSensorPermission);
+      }
+      ticketPlane.addEventListener('click', function onTicketTap() {
+        if (sensorListening) return;
+        requestSensorPermission();
+      }, { once: true });
+    } else {
+      // Android & browsers without explicit permission gate activate immediately.
+      startOrientationSensor();
+    }
   }
 
   // 活動四階段時程：優先讀取頁面 <time datetime>，自動依序切換開放報名、報名截止、晚會進行中與圓滿結束。

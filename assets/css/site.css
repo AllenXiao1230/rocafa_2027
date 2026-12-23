@@ -590,17 +590,18 @@ main > .cream-section {
 
 .tear-ticket-plane {
   --ticket-art: url("../materials/brand/ticket-watermark.webp?v=20270319-ticket");
-  --ticket-rx: 6deg;
-  --ticket-ry: -6deg;
-  --ticket-rz: -2.5deg;
-  --ticket-glare-x: 38%;
-  --ticket-glare-y: 34%;
-  --ticket-fill-x: 72%;
-  --ticket-fill-y: 74%;
+  --ticket-rx: 5deg;
+  --ticket-ry: -5deg;
+  --ticket-rz: -2.2deg;
+  --ticket-sheen-pos: 42%;
   --ticket-sheen-angle: 118deg;
-  --ticket-shade-angle: 132deg;
-  --ticket-sheen: 0.78;
-  --ticket-foil: 0.66;
+  --ticket-shade-angle: 126deg;
+  --ticket-foil: 0.78;
+  --ticket-satin: 0.56;
+  --bevel-x: 1.4px;
+  --bevel-y: 1.4px;
+  --shadow-x: 4px;
+  --shadow-y: 6px;
   display: grid;
   grid-template-columns: 2fr 1fr;
   aspect-ratio: 1332 / 495;
@@ -623,11 +624,11 @@ main > .cream-section {
   z-index: -1;
   inset: 0.2rem;
   border-radius: 0.6rem;
-  transform: translateZ(-26px) scale(0.985);
+  transform: translate3d(var(--shadow-x), var(--shadow-y), -26px) scale(0.985);
   box-shadow:
-    0 1.8rem 3.4rem rgb(0 0 0 / 82%),
-    0 0.55rem 1.35rem rgb(0 0 0 / 62%),
-    0 0 28px rgb(var(--gold-rgb) / 24%);
+    0 1.8rem 3.4rem rgb(0 0 0 / 80%),
+    0 0.55rem 1.35rem rgb(0 0 0 / 58%),
+    0 0 26px rgb(var(--gold-rgb) / 18%);
 }
 
 .tear-ticket-tab {
@@ -638,12 +639,9 @@ main > .cream-section {
 .has-scroll-scenes .tear-ticket-tab { will-change: transform, opacity; }
 
 .tear-ticket-body {
-  --piece-glare-x: var(--ticket-glare-x);
-  --piece-glare-y: var(--ticket-glare-y);
-  --piece-fill-x: var(--ticket-fill-x);
-  --piece-fill-y: var(--ticket-fill-y);
-  --piece-sheen: var(--ticket-sheen);
+  --piece-sheen-pos: var(--ticket-sheen-pos);
   --piece-foil: var(--ticket-foil);
+  --piece-satin: var(--ticket-satin);
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -653,14 +651,14 @@ main > .cream-section {
   padding: 4.4cqw 5cqw 5.4cqw 5.4cqw;
   border-radius: 0.65rem 0 0 0.65rem;
   background:
-    linear-gradient(90deg, rgb(8 15 29 / 42%) 0%, rgb(8 15 29 / 16%) 56%, transparent 80%),
+    linear-gradient(90deg, rgb(8 15 29 / 40%) 0%, rgb(8 15 29 / 14%) 56%, transparent 80%),
     var(--ticket-art) left center / 150% 100% no-repeat;
-  background-color: #102038;
+  background-color: #0e1c32;
   box-shadow:
-    inset 1.5px 1.5px 0 rgb(252 236 200 / 70%),
-    inset 0 -1.5px 0 rgb(212 174 114 / 42%),
-    inset 0 0 18px rgb(var(--gold-rgb) / 10%);
-  filter: brightness(1.11) contrast(1.05);
+    inset var(--bevel-x) var(--bevel-y) 0 rgb(252 238 206 / 68%),
+    inset calc(var(--bevel-x) * -1) calc(var(--bevel-y) * -1) 0 rgb(186 148 92 / 26%),
+    inset 0 0 14px rgb(var(--gold-rgb) / 8%);
+  filter: brightness(1.08) contrast(1.05);
   mask:
     linear-gradient(var(--paper-mask) 0 0) left / calc(100% - 3.5px) 100% no-repeat,
     radial-gradient(circle at right, transparent 2.8px, var(--paper-mask) 3.2px) right top / 3.5px 13px repeat-y;
@@ -686,65 +684,47 @@ main > .cream-section {
   pointer-events: none;
 }
 
-/* Layer 1: soft elliptical metallic gold-foil bloom + feathered ambient sheen (no hard laser stripe). */
+/* Layer 1 (overlay): naturally illuminates bright gold foil while keeping deep navy clean and velvet-dark. */
 .tear-ticket-body::before,
 .tear-ticket-stub::before {
   z-index: 2;
-  mix-blend-mode: color-dodge;
+  mix-blend-mode: overlay;
   opacity: var(--piece-foil);
   background:
-    radial-gradient(
-      ellipse 30% 56% at var(--piece-glare-x) var(--piece-glare-y),
-      rgb(255 242 206 / 46%) 0%,
-      rgb(245 216 154 / 26%) 24%,
-      rgb(218 178 112 / 11%) 50%,
-      rgb(196 156 96 / 3%) 72%,
-      transparent 100%
-    ),
-    radial-gradient(
-      ellipse 44% 68% at var(--piece-fill-x) var(--piece-fill-y),
-      rgb(232 204 152 / 13%) 0%,
-      rgb(184 156 112 / 5%) 46%,
-      transparent 82%
-    ),
     linear-gradient(
       var(--ticket-sheen-angle),
-      transparent calc(var(--piece-glare-x) - 34%),
-      rgb(218 182 122 / 6%) calc(var(--piece-glare-x) - 18%),
-      rgb(252 232 186 / 18%) calc(var(--piece-glare-x) - 5%),
-      rgb(255 244 214 / 24%) var(--piece-glare-x),
-      rgb(252 232 186 / 16%) calc(var(--piece-glare-x) + 6%),
-      rgb(218 182 122 / 5%) calc(var(--piece-glare-x) + 19%),
-      transparent calc(var(--piece-glare-x) + 34%)
+      rgb(4 10 22 / 36%) calc(var(--piece-sheen-pos) - 48%),
+      transparent calc(var(--piece-sheen-pos) - 24%),
+      rgb(248 228 184 / 26%) calc(var(--piece-sheen-pos) - 11%),
+      rgb(255 247 224 / 68%) calc(var(--piece-sheen-pos) - 2%),
+      rgb(255 250 236 / 78%) var(--piece-sheen-pos),
+      rgb(255 247 224 / 62%) calc(var(--piece-sheen-pos) + 2.5%),
+      rgb(244 220 170 / 22%) calc(var(--piece-sheen-pos) + 12%),
+      transparent calc(var(--piece-sheen-pos) + 26%),
+      rgb(4 10 22 / 32%) calc(var(--piece-sheen-pos) + 52%)
     );
 }
 
-/* Layer 2: physical satin cardstock specular falloff + Lambertian light-to-shadow shading. */
+/* Layer 2 (soft-light): broad planar satin sheen + subtle ambient window reflection without harsh spots. */
 .tear-ticket-body::after,
 .tear-ticket-stub::after {
   z-index: 3;
-  opacity: var(--piece-sheen);
+  mix-blend-mode: soft-light;
+  opacity: var(--piece-satin);
   background:
-    radial-gradient(
-      ellipse 26% 46% at var(--piece-glare-x) var(--piece-glare-y),
-      rgb(255 249 234 / 19%) 0%,
-      rgb(255 241 210 / 10%) 28%,
-      rgb(235 205 152 / 3.5%) 56%,
-      transparent 86%
-    ),
-    radial-gradient(
-      ellipse 54% 80% at var(--piece-glare-x) var(--piece-glare-y),
-      rgb(255 243 216 / 7%) 0%,
-      rgb(225 191 136 / 2.5%) 48%,
-      transparent 85%
+    linear-gradient(
+      var(--ticket-sheen-angle),
+      transparent calc(var(--piece-sheen-pos) - 18%),
+      rgb(255 248 230 / 34%) calc(var(--piece-sheen-pos) - 4%),
+      rgb(255 252 242 / 54%) var(--piece-sheen-pos),
+      rgb(255 248 230 / 28%) calc(var(--piece-sheen-pos) + 5%),
+      transparent calc(var(--piece-sheen-pos) + 18%)
     ),
     linear-gradient(
       var(--ticket-shade-angle),
-      rgb(255 245 222 / 9%) 0%,
-      rgb(255 245 222 / 2%) 28%,
-      transparent 52%,
-      rgb(4 10 22 / 14%) 82%,
-      rgb(2 6 15 / 26%) 100%
+      rgb(255 246 226 / 28%) 0%,
+      transparent 48%,
+      rgb(2 6 16 / 48%) 100%
     );
 }
 
@@ -812,12 +792,9 @@ main > .cream-section {
 }
 
 .tear-ticket-stub {
-  --piece-glare-x: calc(var(--ticket-glare-x) + var(--stub-glare-shift, 0%));
-  --piece-glare-y: calc(var(--ticket-glare-y) + var(--stub-glare-y-shift, 0%));
-  --piece-fill-x: calc(var(--ticket-fill-x) + var(--stub-glare-shift, 0%));
-  --piece-fill-y: calc(var(--ticket-fill-y) + var(--stub-glare-y-shift, 0%));
-  --piece-sheen: calc(var(--ticket-sheen) + var(--stub-sheen-boost, 0));
+  --piece-sheen-pos: calc(var(--ticket-sheen-pos) + var(--stub-sheen-shift, 0%));
   --piece-foil: calc(var(--ticket-foil) + var(--stub-foil-boost, 0));
+  --piece-satin: calc(var(--ticket-satin) + var(--stub-satin-boost, 0));
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -828,15 +805,15 @@ main > .cream-section {
   padding: 4cqw 3.8cqw 4.5cqw;
   border-radius: 0 0.65rem 0.65rem 0;
   background:
-    linear-gradient(180deg, transparent 0%, transparent 44%, rgb(6 12 24 / 48%) 62%, rgb(6 12 24 / 72%) 100%),
+    linear-gradient(180deg, transparent 0%, transparent 44%, rgb(6 12 24 / 46%) 62%, rgb(6 12 24 / 70%) 100%),
     var(--ticket-art) right center / 300% 100% no-repeat;
-  background-color: #0d1a30;
+  background-color: #0b182c;
   color: var(--gold-light);
   box-shadow:
-    inset -1.5px 1.5px 0 rgb(252 236 200 / 70%),
-    inset 0 -1.5px 0 rgb(212 174 114 / 42%),
-    inset 0 0 18px rgb(var(--gold-rgb) / 10%);
-  filter: brightness(1.11) contrast(1.05);
+    inset var(--bevel-x) var(--bevel-y) 0 rgb(252 238 206 / 68%),
+    inset calc(var(--bevel-x) * -1) calc(var(--bevel-y) * -1) 0 rgb(186 148 92 / 26%),
+    inset 0 0 14px rgb(var(--gold-rgb) / 8%);
+  filter: brightness(1.08) contrast(1.05);
   mask:
     linear-gradient(var(--paper-mask) 0 0) right / calc(100% - 3.5px) 100% no-repeat,
     radial-gradient(circle at left, transparent 2.8px, var(--paper-mask) 3.2px) left top / 3.5px 13px repeat-y;

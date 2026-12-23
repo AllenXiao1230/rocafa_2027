@@ -218,31 +218,37 @@
     var ndotl = Math.max(0, nx * lx + ny * ly + nz * lz);
     var fresnel = Math.pow(Math.max(0, 1 - nz), 1.35);
 
-    // Optical specular reflection point on the card plane (full 2D X/Y movement)
-    var glareX = Math.max(-12, Math.min(112, 50 + ticketLightX * 48 - nx * 28));
-    var glareY = Math.max(-12, Math.min(112, 50 + ticketLightY * 46 - ny * 26));
-    var fillX = Math.max(-10, Math.min(110, 100 - glareX * 0.82));
-    var fillY = Math.max(-10, Math.min(110, 100 - glareY * 0.78));
+    // Real-time planar metallic foil sheen position (driven smoothly by 2D light + 3D tilt normal)
+    var sheenPos = Math.max(-18, Math.min(118, 50 + ticketLightX * 48 + ticketLightY * 16 - nx * 36 + ny * 18));
 
-    // Dynamic 360-degree Lambertian shading direction + soft foil sheen angle
-    var shadeRad = Math.atan2(ly - ny * 0.55, lx - nx * 0.55);
+    // Dynamic shading direction + subtle diagonal sheen rotation
+    var shadeRad = Math.atan2(ly - ny * 0.5, lx - nx * 0.5);
     var shadeAngle = (shadeRad * (180 / Math.PI)) + 90;
-    var sheenAngle = 114 - ry * 1.35 + rx * 0.55 + ticketLightX * 14;
+    var sheenAngle = 116 - ry * 1.4 + rx * 0.65 + ticketLightY * 12;
 
-    var sheen = 0.54 + Math.pow(ndoth, 1.8) * 0.36 + fresnel * 0.14;
-    var foil = 0.36 + Math.pow(ndoth, 2.4) * 0.44 + ndotl * 0.14 + fresnel * 0.22;
+    // Physical intensities: subtle, restrained luxury foil response
+    var foil = 0.52 + Math.pow(ndoth, 2.2) * 0.34 + fresnel * 0.20;
+    var satin = 0.34 + Math.pow(ndoth, 1.6) * 0.28 + ndotl * 0.14;
+
+    // Dynamic 1.5px metallic edge bevel catches whichever edges face the light
+    var bevelX = (-lx * 1.7 + nx * 0.8);
+    var bevelY = (-ly * 1.6 + ny * 0.7);
+    // Cast shadow shifts gently opposite the light source to ground the card in 3D space
+    var shadowX = (-ticketLightX * 12 + ry * 0.55);
+    var shadowY = (-ticketLightY * 9 - rx * 0.45 + 6);
 
     ticketPlane.style.setProperty('--ticket-rx', rx.toFixed(2) + 'deg');
     ticketPlane.style.setProperty('--ticket-ry', ry.toFixed(2) + 'deg');
     ticketPlane.style.setProperty('--ticket-rz', rz.toFixed(2) + 'deg');
-    ticketPlane.style.setProperty('--ticket-glare-x', glareX.toFixed(1) + '%');
-    ticketPlane.style.setProperty('--ticket-glare-y', glareY.toFixed(1) + '%');
-    ticketPlane.style.setProperty('--ticket-fill-x', fillX.toFixed(1) + '%');
-    ticketPlane.style.setProperty('--ticket-fill-y', fillY.toFixed(1) + '%');
+    ticketPlane.style.setProperty('--ticket-sheen-pos', sheenPos.toFixed(1) + '%');
     ticketPlane.style.setProperty('--ticket-sheen-angle', sheenAngle.toFixed(1) + 'deg');
     ticketPlane.style.setProperty('--ticket-shade-angle', shadeAngle.toFixed(1) + 'deg');
-    ticketPlane.style.setProperty('--ticket-sheen', Math.min(1.08, sheen).toFixed(3));
-    ticketPlane.style.setProperty('--ticket-foil', Math.min(1.05, foil).toFixed(3));
+    ticketPlane.style.setProperty('--ticket-foil', Math.min(0.96, foil).toFixed(3));
+    ticketPlane.style.setProperty('--ticket-satin', Math.min(0.76, satin).toFixed(3));
+    ticketPlane.style.setProperty('--bevel-x', bevelX.toFixed(2) + 'px');
+    ticketPlane.style.setProperty('--bevel-y', bevelY.toFixed(2) + 'px');
+    ticketPlane.style.setProperty('--shadow-x', shadowX.toFixed(1) + 'px');
+    ticketPlane.style.setProperty('--shadow-y', shadowY.toFixed(1) + 'px');
   }
 
   function stepTicketTilt(now) {
@@ -302,10 +308,9 @@
       'translate3d(' + (drop * 74) + '%, ' + (drop * 42) + '%, ' + zLift.toFixed(1) + 'px) ' +
       'rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) rotateZ(' + rz.toFixed(2) + 'deg)';
     ticketTab.style.opacity = 1 - drop;
-    ticketTab.style.setProperty('--stub-glare-shift', (-(peel * 26 + drop * 18)).toFixed(2) + '%');
-    ticketTab.style.setProperty('--stub-glare-y-shift', (-(peel * 12)).toFixed(2) + '%');
-    ticketTab.style.setProperty('--stub-sheen-boost', (peelFlash * 0.34).toFixed(3));
-    ticketTab.style.setProperty('--stub-foil-boost', (peelFlash * 0.42).toFixed(3));
+    ticketTab.style.setProperty('--stub-sheen-shift', (-(peel * 28 + drop * 18)).toFixed(2) + '%');
+    ticketTab.style.setProperty('--stub-foil-boost', (peelFlash * 0.22).toFixed(3));
+    ticketTab.style.setProperty('--stub-satin-boost', (peelFlash * 0.20).toFixed(3));
   }
 
   function updateScrollScenes() {
@@ -396,8 +401,8 @@
       var mx = clampUnit((event.clientX - cx) / spanX);
       var my = clampUnit((event.clientY - cy) / spanY);
       ticketInputMode = 'mouse';
-      ticketTargetRy = mx * 11;
-      ticketTargetRx = -my * 8.5;
+      ticketTargetRy = mx * 8;
+      ticketTargetRx = -my * 6.5;
       ticketTargetLx = mx;
       ticketTargetLy = my;
       queueTicketTilt();
@@ -443,8 +448,8 @@
     var sx = clampUnit((tiltX - sensorBaseX) / 28);
     var sy = clampUnit((tiltY - sensorBaseY) / 24);
     ticketInputMode = 'sensor';
-    ticketTargetRy = sx * 12;
-    ticketTargetRx = -sy * 9.5;
+    ticketTargetRy = sx * 9;
+    ticketTargetRx = -sy * 7.2;
     ticketTargetLx = -sx;
     ticketTargetLy = clampUnit(-sy - 0.12);
     queueTicketTilt();

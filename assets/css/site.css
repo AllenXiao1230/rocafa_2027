@@ -622,13 +622,12 @@ main > .cream-section {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0.2rem;
-  border-radius: 0.6rem;
-  transform: translate3d(var(--shadow-x), var(--shadow-y), -26px) scale(0.985);
-  box-shadow:
-    0 1.8rem 3.4rem rgb(0 0 0 / 80%),
-    0 0.55rem 1.35rem rgb(0 0 0 / 58%),
-    0 0 26px rgb(var(--gold-rgb) / 18%);
+  inset: 0.9rem 0.7rem 0.45rem;
+  border-radius: 1rem;
+  background: rgb(2 6 15 / 58%);
+  filter: blur(26px);
+  transform: translate3d(var(--shadow-x), var(--shadow-y), -4px);
+  pointer-events: none;
 }
 
 .tear-ticket-tab {

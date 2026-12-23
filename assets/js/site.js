@@ -233,9 +233,9 @@
     // Dynamic 1.5px metallic edge bevel catches whichever edges face the light
     var bevelX = (-lx * 1.7 + nx * 0.8);
     var bevelY = (-ly * 1.6 + ny * 0.7);
-    // Cast shadow shifts gently opposite the light source to ground the card in 3D space
-    var shadowX = (-ticketLightX * 12 + ry * 0.55);
-    var shadowY = (-ticketLightY * 9 - rx * 0.45 + 6);
+    // Soft diffused shadow shifts subtly opposite the light source without detaching
+    var shadowX = (-ticketLightX * 6 + ry * 0.3);
+    var shadowY = (-ticketLightY * 4 - rx * 0.25 + 8);
 
     ticketPlane.style.setProperty('--ticket-rx', rx.toFixed(2) + 'deg');
     ticketPlane.style.setProperty('--ticket-ry', ry.toFixed(2) + 'deg');

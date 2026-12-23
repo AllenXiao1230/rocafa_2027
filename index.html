@@ -19,9 +19,9 @@
   <link rel="canonical" href="https://rocafa.2027.studioxuan.qzz.io/" />
   <link rel="icon" href="assets/materials/brand/header-logo.ico?v=20270319-opt" type="image/x-icon" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/materials/brand/apple-touch-icon.png?v=20270319-opt" />
-  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/notoseriftc-site.woff2?v=20270319-athens" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/notoseriftc-site.woff2?v=20270319-modal" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cormorant-garamond-site.woff2?v=20270319-opt" crossorigin />
-  <link rel="stylesheet" href="assets/css/site.css?v=20270319-cue2" />
+  <link rel="stylesheet" href="assets/css/site.css?v=20270319-modal" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -572,18 +572,38 @@
     <div class="modal-panel">
       <div class="modal-heading">
         <div>
-          <p id="modal-subtitle" translate="no">ROCAFA 2027</p>
+          <p id="modal-subtitle" class="modal-subtitle" translate="no">ROCAFA 2027</p>
           <h3 id="modal-title" class="item-title">詳細資訊</h3>
         </div>
-        <button type="button" id="close-modal-btn" aria-label="關閉視窗" autofocus><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        <button type="button" id="close-modal-btn" class="modal-close-btn" aria-label="關閉視窗" autofocus><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
-      <div id="modal-body"></div>
+      <div id="modal-body" class="modal-body-copy"></div>
       <div class="modal-actions">
         <button type="button" id="modal-ok-btn" class="btn-gold">關閉</button>
       </div>
     </div>
   </dialog>
 
-  <script src="assets/js/site.js?v=20270319-cue2" data-ajt-src="assets/js/ajt-scene.js?v=20270319-ajt-b" defer></script>
+  <!-- Mobile Sensor Permission Modal (iOS 13+ only) -->
+  <dialog id="sensor-modal" aria-labelledby="sensor-modal-title">
+    <div class="modal-panel sensor-modal-panel">
+      <div class="modal-heading">
+        <div>
+          <p class="modal-subtitle" translate="no">ROCAFA 2027</p>
+          <h3 id="sensor-modal-title" class="item-title">開啟體感光影體驗</h3>
+        </div>
+        <button type="button" id="close-sensor-modal-btn" class="modal-close-btn" aria-label="關閉視窗"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="modal-body-copy">
+        <p>授權讀取裝置方向感測器後，畫面將隨手機傾斜呈現即時動態光影。</p>
+      </div>
+      <div class="modal-actions sensor-modal-actions">
+        <button type="button" id="sensor-dismiss-btn" class="btn-outline sensor-modal-btn">稍後再說</button>
+        <button type="button" id="sensor-allow-btn" class="btn-gold sensor-modal-btn" autofocus>授權開啟</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="assets/js/site.js?v=20270319-modal" data-ajt-src="assets/js/ajt-scene.js?v=20270319-ajt-b" defer></script>
 </body>
 </html>

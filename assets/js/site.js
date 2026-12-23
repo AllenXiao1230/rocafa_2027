@@ -29,7 +29,8 @@
     document.querySelector(link.hash).tabIndex = -1;
   });
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && !event.defaultPrevented && !mobileMenu.hidden && !document.getElementById('info-modal').open) {
+    var sensorDialog = document.getElementById('sensor-modal');
+    if (event.key === 'Escape' && !event.defaultPrevented && !mobileMenu.hidden && !document.getElementById('info-modal').open && !(sensorDialog && sensorDialog.open)) {
       setMobileMenu(false);
       mobileMenuBtn.focus();
     }
@@ -460,40 +461,107 @@
   }
 
   var isTouchDevice = matchMedia('(hover: none), (pointer: coarse)').matches;
+  var sensorModal = document.getElementById('sensor-modal');
+  var sensorAllowBtn = document.getElementById('sensor-allow-btn');
+  var sensorDismissBtn = document.getElementById('sensor-dismiss-btn');
+  var closeSensorModalBtn = document.getElementById('close-sensor-modal-btn');
+
+  function setupSensorModal() {
+    if (!sensorModal) return;
+    var dismissKey = 'rocafa-sensor-dismissed';
+    var markDismissed = function () {
+      try { sessionStorage.setItem(dismissKey, '1'); } catch (err) {}
+    };
+    var closeSensorModal = function (rememberDismiss) {
+      if (rememberDismiss) markDismissed();
+      if (sensorModal.open) sensorModal.close();
+    };
+
+    if (sensorAllowBtn) {
+      sensorAllowBtn.addEventListener('click', function () {
+        // Call requestPermission synchronously inside the click gesture for iOS Safari.
+        var req;
+        try {
+          req = window.DeviceOrientationEvent.requestPermission();
+        } catch (err) {
+          closeSensorModal(true);
+          return;
+        }
+        closeSensorModal(false);
+        Promise.resolve(req)
+          .then(function (state) {
+            if (state === 'granted') {
+              startOrientationSensor();
+            } else {
+              markDismissed();
+            }
+          })
+          .catch(function () {
+            markDismissed();
+          });
+      });
+    }
+    if (sensorDismissBtn) {
+      sensorDismissBtn.addEventListener('click', function () { closeSensorModal(true); });
+    }
+    if (closeSensorModalBtn) {
+      closeSensorModalBtn.addEventListener('click', function () { closeSensorModal(true); });
+    }
+    sensorModal.addEventListener('click', function (event) {
+      if (event.target === sensorModal) closeSensorModal(true);
+    });
+    sensorModal.addEventListener('cancel', function () {
+      markDismissed();
+    });
+    sensorModal.addEventListener('keydown', function (event) {
+      if (event.key !== 'Tab') return;
+      var focusables = Array.from(sensorModal.querySelectorAll(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )).filter(function (el) { return !el.hidden && el.offsetParent !== null; });
+      if (!focusables.length) return;
+      var first = focusables[0];
+      var last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+    sensorModal.addEventListener('close', function () {
+      if (!document.getElementById('info-modal').open) {
+        document.body.classList.remove('dialog-open');
+      }
+    });
+
+    // Listen briefly in case permission was already granted for this origin.
+    var alreadyGranted = false;
+    var probeOrientation = function (event) {
+      if (event.beta != null || event.gamma != null) {
+        alreadyGranted = true;
+        window.removeEventListener('deviceorientation', probeOrientation);
+        startOrientationSensor();
+        if (sensorModal.open) sensorModal.close();
+      }
+    };
+    window.addEventListener('deviceorientation', probeOrientation, { passive: true });
+
+    var dismissed = false;
+    try { dismissed = sessionStorage.getItem(dismissKey) === '1'; } catch (err) {}
+    if (!dismissed) {
+      setTimeout(function () {
+        window.removeEventListener('deviceorientation', probeOrientation);
+        if (alreadyGranted || sensorActive || sensorModal.open || document.getElementById('info-modal').open) return;
+        sensorModal.showModal();
+        document.body.classList.add('dialog-open');
+      }, 360);
+    }
+  }
+
   if (isTouchDevice && typeof window.DeviceOrientationEvent !== 'undefined') {
     if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
-      var sensorPermissionDone = false;
-      var sensorPermissionPending = false;
-      var gestureEvents = ['touchstart', 'pointerdown', 'touchend', 'click'];
-      var detachGestureTriggers = function () {
-        gestureEvents.forEach(function (evt) {
-          window.removeEventListener(evt, requestSensorPermission, true);
-        });
-      };
-      var requestSensorPermission = function () {
-        if (sensorPermissionDone || sensorPermissionPending) return;
-        sensorPermissionPending = true;
-        try {
-          window.DeviceOrientationEvent.requestPermission()
-            .then(function (state) {
-              sensorPermissionPending = false;
-              sensorPermissionDone = true;
-              detachGestureTriggers();
-              if (state === 'granted') startOrientationSensor();
-            })
-            .catch(function () {
-              // iOS Safari blocks non-gesture calls; remain armed for the first tap anywhere on the page.
-              sensorPermissionPending = false;
-            });
-        } catch (err) {
-          sensorPermissionPending = false;
-        }
-      };
-
-      gestureEvents.forEach(function (evt) {
-        window.addEventListener(evt, requestSensorPermission, { capture: true, passive: true });
-      });
-      requestSensorPermission();
+      setupSensorModal();
     } else {
       // Android & browsers without explicit permission gate activate immediately.
       startOrientationSensor();

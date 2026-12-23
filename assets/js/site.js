@@ -887,7 +887,7 @@
   }
 
   connectDialog('open-kv-modal-btn', 'ROCAFA 2027', '《越境·寰宇》主視覺', '<img class="modal-key-visual" src="assets/materials/brand/hero-watermark.webp?v=20270319-logo" width="768" height="768" alt="金色星軌環繞地球與共舞的身影"><p>午夜深藍星河與香檳金星軌環繞共舞的身影，呼應《越境·寰宇》的晚會主題。</p>');
-  connectDialog('open-transit-modal-btn', 'ROCAFA 2027', '交通方式與接駁說明', '<p><strong>大會接駁專車</strong>：填表時選擇接駁車，當日於高雄捷運紅線 R24 岡山高醫站搭車。詳細班次以官方公告為準。</p><p><strong>自行前往</strong>：導航至高雄市岡山區介壽西路 1 號（空軍軍官學校）。入場請出示法定身分證件正本。</p><div class="modal-map-links"><a class="btn-outline" href="https://www.google.com/maps/search/?api=1&query=%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%A9%BA%E8%BB%8D%E8%BB%8D%E5%AE%98%E5%AD%B8%E6%A0%A1" target="_blank" rel="noopener noreferrer">在 Google 地圖開啟空軍軍官學校</a><a class="btn-outline" href="https://www.google.com/maps/search/?api=1&query=%E9%AB%98%E9%9B%84%E6%8D%B7%E9%81%8B%E5%B2%A1%E5%B1%B1%E9%AB%98%E9%86%AB%E7%AB%99" target="_blank" rel="noopener noreferrer">在 Google 地圖開啟岡山高醫站（R24）</a></div>');
+  connectDialog('open-transit-modal-btn', 'ROCAFA 2027', '交通方式與接駁說明', '<p><strong>大會接駁專車</strong>：填表時選擇接駁車，當日於高雄捷運紅線 R24 岡山高醫站搭車。詳細班次以官方公告為準。</p><p><strong>自行前往</strong>：導航至高雄市岡山區介壽西路 1 號（空軍軍官學校）。入場請出示法定身分證件正本。</p><div class="modal-map-links"><a class="btn-outline" href="https://www.google.com/maps/search/?api=1&query=%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%A9%BA%E8%BB%8D%E8%BB%8D%E5%AE%98%E5%AD%B8%E6%A0%A1" target="_blank" rel="noopener noreferrer">開啟空軍官校地圖</a><a class="btn-outline" href="https://www.google.com/maps/search/?api=1&query=%E9%AB%98%E9%9B%84%E6%8D%B7%E9%81%8B%E5%B2%A1%E5%B1%B1%E9%AB%98%E9%86%AB%E7%AB%99" target="_blank" rel="noopener noreferrer">開啟岡山高醫站（R24）地圖</a></div>');
 
   closeModalBtn.addEventListener('click', function () { modal.close(); });
   modalOkBtn.addEventListener('click', function () { modal.close(); });
@@ -1063,5 +1063,21 @@
     entranceTargets.forEach(function (target) {
       entranceObserver.observe(target);
     });
+
+    // Warm alternate photos inside multi-photo journal cards when the journal enters view.
+    var journalGalleries = document.querySelectorAll('.journal-gallery');
+    if (journalGalleries.length) {
+      var galleryPrefetchObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          entry.target.querySelectorAll('img + img').forEach(function (altImg) {
+            var pre = new Image();
+            pre.src = altImg.currentSrc || altImg.src;
+          });
+          galleryPrefetchObserver.unobserve(entry.target);
+        });
+      }, { rootMargin: '200px 0px' });
+      journalGalleries.forEach(function (g) { galleryPrefetchObserver.observe(g); });
+    }
   }
 })();

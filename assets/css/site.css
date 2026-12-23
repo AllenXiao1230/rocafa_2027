@@ -1441,6 +1441,10 @@ video.journal-media {
   color: var(--gold);
 }
 
+.schedule-time:not(.font-display-en) {
+  font-size: clamp(1.12rem, 1.95vw, 1.48rem);
+}
+
 .schedule-event-opening .schedule-time { color: var(--gold-light); }
 
 #schedule .item-title,
@@ -1517,6 +1521,7 @@ video.journal-media {
   border-radius: 0.6rem;
   font-size: 0.82rem;
   text-align: center;
+  text-wrap: balance;
 }
 
 /* FAQ and final registration links */

@@ -837,30 +837,6 @@ main > .cream-section {
     radial-gradient(circle at left, transparent 2.8px, var(--paper-mask) 3.2px) left top / 3.5px 13px repeat-y;
 }
 
-.ticket-sensor-wrap {
-  display: flex;
-  justify-content: center;
-}
-
-.ticket-sensor-btn {
-  margin-top: 1.25rem;
-  min-height: 40px;
-  padding: 0.45rem 1.15rem;
-  border-radius: 9999px;
-  border: 1px solid rgb(var(--gold-rgb) / 42%);
-  background: rgb(16 32 56 / 72%);
-  color: var(--gold-light);
-  font-size: 0.78rem;
-  letter-spacing: 0.12em;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.ticket-sensor-btn:hover,
-.ticket-sensor-btn:active {
-  background: rgb(var(--gold-rgb) / 18%);
-  border-color: rgb(var(--gold-rgb) / 70%);
-}
-
 .tear-ticket-wordmark {
   color: var(--gold);
   font-size: 1.3cqw;

@@ -50,7 +50,6 @@
   var ticketPlane = opening.querySelector('.tear-ticket-plane');
   var ticketTab = opening.querySelector('.tear-ticket-tab');
   var ticketArrival = opening.querySelector('.ticket-stage .scene-arrival');
-  var ticketSensorBtn = document.getElementById('ticket-sensor-btn');
   var ticketBaseRx = 6;
   var ticketBaseRy = -6;
   var ticketBaseRz = -2.5;
@@ -412,10 +411,7 @@
   // Mobile: real-time physical reflection driven by DeviceOrientationEvent sensor.
   function onDeviceOrientation(event) {
     if (event.beta == null || event.gamma == null) return;
-    if (!sensorActive) {
-      sensorActive = true;
-      if (ticketSensorBtn) ticketSensorBtn.hidden = true;
-    }
+    if (!sensorActive) sensorActive = true;
     if (!(ticketPhase.opacity > 0.05)) return;
 
     var screenAngle = (screen.orientation && typeof screen.orientation.angle === 'number')
@@ -466,28 +462,38 @@
   var isTouchDevice = matchMedia('(hover: none), (pointer: coarse)').matches;
   if (isTouchDevice && typeof window.DeviceOrientationEvent !== 'undefined') {
     if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
-      if (ticketSensorBtn) ticketSensorBtn.hidden = false;
-      var requestSensorPermission = function () {
-        window.DeviceOrientationEvent.requestPermission()
-          .then(function (state) {
-            if (state === 'granted') {
-              if (ticketSensorBtn) ticketSensorBtn.hidden = true;
-              startOrientationSensor();
-            } else if (ticketSensorBtn) {
-              ticketSensorBtn.hidden = true;
-            }
-          })
-          .catch(function () {
-            // Keep button available if gesture context was rejected.
-          });
+      var sensorPermissionDone = false;
+      var sensorPermissionPending = false;
+      var gestureEvents = ['touchend', 'pointerup', 'click'];
+      var detachGestureTriggers = function () {
+        gestureEvents.forEach(function (evt) {
+          window.removeEventListener(evt, requestSensorPermission, true);
+        });
       };
-      if (ticketSensorBtn) {
-        ticketSensorBtn.addEventListener('click', requestSensorPermission);
-      }
-      ticketPlane.addEventListener('click', function onTicketTap() {
-        if (sensorListening) return;
-        requestSensorPermission();
-      }, { once: true });
+      var requestSensorPermission = function () {
+        if (sensorPermissionDone || sensorPermissionPending) return;
+        sensorPermissionPending = true;
+        try {
+          window.DeviceOrientationEvent.requestPermission()
+            .then(function (state) {
+              sensorPermissionPending = false;
+              sensorPermissionDone = true;
+              detachGestureTriggers();
+              if (state === 'granted') startOrientationSensor();
+            })
+            .catch(function () {
+              // iOS Safari blocks non-gesture calls; remain armed for the first tap anywhere on the page.
+              sensorPermissionPending = false;
+            });
+        } catch (err) {
+          sensorPermissionPending = false;
+        }
+      };
+
+      gestureEvents.forEach(function (evt) {
+        window.addEventListener(evt, requestSensorPermission, { capture: true, passive: true });
+      });
+      requestSensorPermission();
     } else {
       // Android & browsers without explicit permission gate activate immediately.
       startOrientationSensor();

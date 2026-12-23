@@ -565,7 +565,23 @@ main > .cream-section {
 .ticket-stage .scene-arrival::before {
   inset: 0;
   background:
-    radial-gradient(ellipse 46% 38% at 50% 50%, rgb(247 227 189 / 28%) 0%, rgb(225 191 136 / 16%) 42%, rgb(71 101 163 / 10%) 68%, transparent 84%);
+    radial-gradient(
+      ellipse 48% 36% at 50% 50%,
+      rgb(235 205 152 / 18%) 0%,
+      rgb(225 191 136 / 13%) 18%,
+      rgb(225 191 136 / 7.5%) 36%,
+      rgb(212 178 124 / 3.5%) 54%,
+      rgb(196 164 114 / 1.2%) 72%,
+      transparent 94%
+    ),
+    radial-gradient(
+      ellipse 68% 58% at 50% 50%,
+      rgb(71 101 163 / 14%) 0%,
+      rgb(71 101 163 / 9%) 28%,
+      rgb(71 101 163 / 4.5%) 52%,
+      rgb(71 101 163 / 1.5%) 74%,
+      transparent 100%
+    );
 }
 
 .ticket-stage .scene-arrival > .container { padding-inline: 0; }

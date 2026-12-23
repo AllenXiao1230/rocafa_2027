@@ -323,9 +323,10 @@
     });
   }
 
-  // 活動四階段時程：主辦方確認報名截止時間後，於 registrationDeadline 填入 ISO 8601 字串（如 '2027-03-10T23:59:59+08:00'）即可自動啟用截止狀態。
+  // 活動四階段時程：優先讀取頁面 <time datetime>，自動依序切換開放報名、報名截止、晚會進行中與圓滿結束。
+  var deadlineEl = document.querySelector('#protocol time[datetime]');
   var eventSchedule = {
-    registrationDeadline: null,
+    registrationDeadline: (deadlineEl && deadlineEl.dateTime) || '2027-02-14T21:00:00+08:00',
     start: document.querySelector('.hero-details time').dateTime,
     end: '2027-03-19T22:00:00+08:00'
   };

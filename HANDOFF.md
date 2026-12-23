@@ -1,4 +1,4 @@
-2026-12-23T16:10+08:00
+2026-12-23T19:13+08:00
 
 # 《越境·寰宇》空軍官校禮儀示範晚會維護交接
 
@@ -13,7 +13,7 @@
 1. 2027 新版已上線至新伺服器 `100.116.137.46`（`/srv/projects/rocafa_2027/`、`rocafa-origin` 容器）；GitHub 倉庫、伺服器目錄、Homepage 監控與正式網域均已遷移至 `rocafa_2027`／`rocafa.2027.studioxuan.qzz.io`，行事曆 UID 更新為 `rocafa-2027-ball@rocafa.edu.tw`。
 2. Cloudflare Worker 已正式遷移至 **`rocafa-2027`**（`compatibility_date: 2026-12-23`，已啟用 Logs 與 Traces 觀測），僅掛載正式網域 `rocafa.2027.studioxuan.qzz.io`（附加含嚴格 CSP 在內的 6 項安全標頭、`/favicon.ico` 代理改寫與版本化資源 1 年 `immutable` 快取）；舊 Worker `rocafa-2026` 與舊網域 `rocafa.2026.studioxuan.qzz.io`（含 DNS 紀錄）均已完全移除，詳見[部署交接](docs/部署交接.md)。
 3. 參考[全站檢查](docs/全站檢查.md)，複核表單、接駁、報名截止與節目時間。表單仍含節日文案，需由主辦方核對，未送出測試資料。已下載舊行事曆的訪客需重新匯入並確認日期。
-4. `site.js` 已實作四階段活動狀態切換（開放報名 → 報名截止 → 晚會進行中 → 圓滿結束）；主辦方確定報名截止時間後，於 `site.js` 的 `eventSchedule.registrationDeadline` 填入 ISO 8601 時間字串即可自動於截止後切換按鈕與提示文案。
+4. `site.js` 已啟用四階段活動狀態切換，並設定報名截止時間為 **2027 年 2 月 14 日（日）21:00（`2027-02-14T21:00:00+08:00`）**，屆時將自動切換報名按鈕與說明文字，並於 3 月 19 日 18:00／22:00 自動轉為「晚會進行中」與「圓滿結束」。
 
 ## Suggested skills
 

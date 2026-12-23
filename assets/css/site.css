@@ -473,32 +473,61 @@ main > .cream-section {
 }
 
 .hero-cue {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem 1.25rem;
-  margin-top: clamp(-0.5rem, -1svh, 0rem);
-  font-size: 0.82rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  margin-top: clamp(-0.4rem, -1svh, 0rem);
+  font-size: 0.8rem;
+  pointer-events: none;
 }
 
 .hero-scroll-hint {
-  color: var(--text-muted);
-  letter-spacing: 0.08em;
+  color: rgb(var(--gold-rgb) / 82%);
+  letter-spacing: 0.22em;
+  padding-inline-start: 0.22em;
+  animation: cue-breathe 2.4s ease-in-out infinite;
 }
 
-.hero-quick-jump {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding-inline: 0.45rem;
+.hero-scroll-track {
+  position: relative;
+  display: block;
+  width: 1px;
+  height: clamp(1.5rem, 3.2svh, 2.2rem);
+  background: linear-gradient(to bottom, transparent, rgb(var(--gold-rgb) / 34%) 35%, rgb(var(--gold-rgb) / 68%));
+  overflow: hidden;
+}
+
+.hero-scroll-pulse {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 45%;
+  background: linear-gradient(to bottom, transparent, var(--gold-light), transparent);
+  animation: cue-stream 2.4s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+.hero-scroll-chevron {
+  display: block;
   color: var(--gold-light);
-  text-decoration: underline;
-  text-underline-offset: 0.22em;
+  margin-top: -0.25rem;
+  animation: cue-float 2.4s ease-in-out infinite;
 }
 
-.hero-quick-jump:hover {
-  color: var(--gold);
+@keyframes cue-breathe {
+  0%, 100% { opacity: 0.68; }
+  50% { opacity: 1; }
+}
+
+@keyframes cue-stream {
+  0% { transform: translateY(-110%); opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateY(230%); opacity: 0; }
+}
+
+@keyframes cue-float {
+  0%, 100% { transform: translateY(0); opacity: 0.58; }
+  55% { transform: translateY(4px); opacity: 1; }
 }
 
 .text-gold { color: var(--gold); }
@@ -561,7 +590,9 @@ main > .cream-section {
   --ticket-rz: -2.5deg;
   --ticket-glare-x: 34%;
   --ticket-glare-y: 28%;
-  --ticket-sheen: 0.85;
+  --ticket-sheen-angle: 116deg;
+  --ticket-sheen: 0.88;
+  --ticket-foil: 0.72;
   display: grid;
   grid-template-columns: 2fr 1fr;
   aspect-ratio: 1332 / 495;
@@ -599,40 +630,96 @@ main > .cream-section {
 .has-scroll-scenes .tear-ticket-tab { will-change: transform, opacity; }
 
 .tear-ticket-body {
+  --piece-glare-x: var(--ticket-glare-x);
+  --piece-glare-y: var(--ticket-glare-y);
+  --piece-sheen: var(--ticket-sheen);
+  --piece-foil: var(--ticket-foil);
   position: relative;
   isolation: isolate;
+  overflow: hidden;
   display: grid;
   align-content: center;
   justify-items: start;
   padding: 4.4cqw 5cqw 5.4cqw 5.4cqw;
   border-radius: 0.65rem 0 0 0.65rem;
   background:
-    linear-gradient(125deg, rgb(247 227 189 / 11%) 0%, transparent 40%, rgb(255 255 255 / 4%) 72%, transparent 100%),
+    linear-gradient(125deg, rgb(247 227 189 / 7%) 0%, transparent 42%, rgb(255 255 255 / 3%) 74%, transparent 100%),
     linear-gradient(90deg, rgb(8 15 29 / 44%) 0%, rgb(8 15 29 / 18%) 56%, transparent 80%),
     var(--ticket-art) left center / 150% 100% no-repeat;
   background-color: #102038;
   box-shadow:
-    inset 1.5px 1.5px 0 rgb(252 236 200 / 72%),
-    inset 0 -1.5px 0 rgb(212 174 114 / 48%),
-    inset 0 0 18px rgb(var(--gold-rgb) / 14%);
-  filter: brightness(1.13) contrast(1.05);
+    inset 1.5px 1.5px 0 rgb(252 236 200 / 74%),
+    inset 0 -1.5px 0 rgb(212 174 114 / 46%),
+    inset 0 0 18px rgb(var(--gold-rgb) / 12%);
+  filter: brightness(1.12) contrast(1.06);
   mask:
     linear-gradient(var(--paper-mask) 0 0) left / calc(100% - 3.5px) 100% no-repeat,
     radial-gradient(circle at right, transparent 2.8px, var(--paper-mask) 3.2px) right top / 3.5px 13px repeat-y;
 }
 
-.tear-ticket-body::after,
+.tear-ticket-body::before,
+.tear-ticket-body::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 150%;
+  pointer-events: none;
+}
+
+.tear-ticket-stub::before,
 .tear-ticket-stub::after {
   content: "";
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
+  inset-block: 0;
+  right: 0;
+  width: 300%;
   pointer-events: none;
-  mix-blend-mode: screen;
-  opacity: var(--ticket-sheen);
+}
+
+/* Layer 1: metallic gold-foil specular ignition without washing out deep navy cardstock. */
+.tear-ticket-body::before,
+.tear-ticket-stub::before {
+  z-index: 2;
+  mix-blend-mode: color-dodge;
+  opacity: var(--piece-foil);
   background:
-    radial-gradient(circle at var(--ticket-glare-x) var(--ticket-glare-y), rgb(252 236 200 / 28%) 0%, rgb(225 191 136 / 12%) 28%, transparent 62%),
-    linear-gradient(115deg, transparent calc(var(--ticket-glare-x) - 24%), rgb(255 244 216 / 18%) var(--ticket-glare-x), transparent calc(var(--ticket-glare-x) + 22%));
+    radial-gradient(ellipse 34% 62% at var(--piece-glare-x) var(--piece-glare-y), rgb(255 232 176 / 40%) 0%, rgb(225 186 116 / 16%) 40%, transparent 72%),
+    linear-gradient(
+      var(--ticket-sheen-angle),
+      transparent calc(var(--piece-glare-x) - 18%),
+      rgb(212 170 102 / 14%) calc(var(--piece-glare-x) - 8%),
+      rgb(255 242 204 / 52%) calc(var(--piece-glare-x) - 1.2%),
+      rgb(255 250 232 / 66%) var(--piece-glare-x),
+      rgb(255 242 204 / 44%) calc(var(--piece-glare-x) + 1.5%),
+      rgb(212 170 102 / 12%) calc(var(--piece-glare-x) + 8.5%),
+      transparent calc(var(--piece-glare-x) + 18%)
+    ),
+    linear-gradient(
+      var(--ticket-sheen-angle),
+      transparent calc(var(--piece-glare-x) + 14%),
+      rgb(247 228 190 / 22%) calc(var(--piece-glare-x) + 20.5%),
+      transparent calc(var(--piece-glare-x) + 27%)
+    );
+}
+
+/* Layer 2: crisp satin cardstock specular ribbon, subtle scatter, and top-edge Fresnel rim. */
+.tear-ticket-body::after,
+.tear-ticket-stub::after {
+  z-index: 3;
+  mix-blend-mode: screen;
+  opacity: var(--piece-sheen);
+  background:
+    linear-gradient(
+      var(--ticket-sheen-angle),
+      transparent calc(var(--piece-glare-x) - 9%),
+      rgb(255 246 224 / 11%) calc(var(--piece-glare-x) - 2.2%),
+      rgb(255 251 240 / 26%) var(--piece-glare-x),
+      rgb(255 246 224 / 9%) calc(var(--piece-glare-x) + 2.4%),
+      transparent calc(var(--piece-glare-x) + 9%)
+    ),
+    radial-gradient(ellipse 40% 56% at var(--piece-glare-x) var(--piece-glare-y), rgb(255 242 214 / 13%) 0%, rgb(225 191 136 / 5%) 44%, transparent 74%),
+    linear-gradient(180deg, rgb(255 244 218 / 12%) 0%, rgb(255 244 218 / 3%) 10%, transparent 24%);
 }
 
 .tear-ticket-kicker {
@@ -699,7 +786,13 @@ main > .cream-section {
 }
 
 .tear-ticket-stub {
+  --piece-glare-x: calc(var(--ticket-glare-x) + var(--stub-glare-shift, 0%));
+  --piece-glare-y: calc(var(--ticket-glare-y) + var(--stub-glare-y-shift, 0%));
+  --piece-sheen: calc(var(--ticket-sheen) + var(--stub-sheen-boost, 0));
+  --piece-foil: calc(var(--ticket-foil) + var(--stub-foil-boost, 0));
   position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   justify-items: center;
   align-content: end;
@@ -707,16 +800,16 @@ main > .cream-section {
   padding: 4cqw 3.8cqw 4.5cqw;
   border-radius: 0 0.65rem 0.65rem 0;
   background:
-    linear-gradient(125deg, rgb(247 227 189 / 9%) 0%, transparent 45%),
+    linear-gradient(125deg, rgb(247 227 189 / 6%) 0%, transparent 45%),
     linear-gradient(180deg, transparent 0%, transparent 44%, rgb(6 12 24 / 48%) 62%, rgb(6 12 24 / 72%) 100%),
     var(--ticket-art) right center / 300% 100% no-repeat;
   background-color: #0d1a30;
   color: var(--gold-light);
   box-shadow:
-    inset -1.5px 1.5px 0 rgb(252 236 200 / 72%),
-    inset 0 -1.5px 0 rgb(212 174 114 / 48%),
-    inset 0 0 18px rgb(var(--gold-rgb) / 14%);
-  filter: brightness(1.13) contrast(1.05);
+    inset -1.5px 1.5px 0 rgb(252 236 200 / 74%),
+    inset 0 -1.5px 0 rgb(212 174 114 / 46%),
+    inset 0 0 18px rgb(var(--gold-rgb) / 12%);
+  filter: brightness(1.12) contrast(1.06);
   mask:
     linear-gradient(var(--paper-mask) 0 0) right / calc(100% - 3.5px) 100% no-repeat,
     radial-gradient(circle at left, transparent 2.8px, var(--paper-mask) 3.2px) left top / 3.5px 13px repeat-y;

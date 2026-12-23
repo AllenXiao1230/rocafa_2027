@@ -18,7 +18,7 @@
   mobileMenuBtn.addEventListener('click', function () {
     setMobileMenu(mobileMenu.hidden);
   });
-  document.querySelectorAll('.mobile-nav-link, .header-register-button, .hero-quick-jump').forEach(function (link) {
+  document.querySelectorAll('.mobile-nav-link, .header-register-button').forEach(function (link) {
     link.addEventListener('click', function () {
       setMobileMenu(false);
       var destination = link.hash && document.querySelector(link.hash);
@@ -178,11 +178,18 @@
     var rx = ticketBaseRx + ticketTiltRx;
     var ry = ticketBaseRy + ticketTiltRy;
     var rz = ticketBaseRz;
+    var tiltEnergy = Math.min(1, Math.hypot(rx, ry) / 16);
+    var sheenAngle = 116 - ry * 1.15 + rx * 0.45;
+    var sheen = 0.72 + tiltEnergy * 0.34;
+    var foil = 0.58 + tiltEnergy * 0.42;
     ticketPlane.style.setProperty('--ticket-rx', rx.toFixed(2) + 'deg');
     ticketPlane.style.setProperty('--ticket-ry', ry.toFixed(2) + 'deg');
     ticketPlane.style.setProperty('--ticket-rz', rz.toFixed(2) + 'deg');
     ticketPlane.style.setProperty('--ticket-glare-x', ticketCurGx.toFixed(1) + '%');
     ticketPlane.style.setProperty('--ticket-glare-y', ticketCurGy.toFixed(1) + '%');
+    ticketPlane.style.setProperty('--ticket-sheen-angle', sheenAngle.toFixed(1) + 'deg');
+    ticketPlane.style.setProperty('--ticket-sheen', sheen.toFixed(3));
+    ticketPlane.style.setProperty('--ticket-foil', foil.toFixed(3));
   }
 
   function stepTicketTilt() {
@@ -222,10 +229,15 @@
     var rx = peel * 7 + drop * 16;
     var ry = -(peel * 24 + drop * 30);
     var rz = peel * 9 + drop * 14;
+    var peelFlash = Math.sin(peel * Math.PI);
     ticketTab.style.transform =
       'translate3d(' + (drop * 74) + '%, ' + (drop * 42) + '%, ' + zLift.toFixed(1) + 'px) ' +
       'rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) rotateZ(' + rz.toFixed(2) + 'deg)';
     ticketTab.style.opacity = 1 - drop;
+    ticketTab.style.setProperty('--stub-glare-shift', (-(peel * 26 + drop * 18)).toFixed(2) + '%');
+    ticketTab.style.setProperty('--stub-glare-y-shift', (-(peel * 12)).toFixed(2) + '%');
+    ticketTab.style.setProperty('--stub-sheen-boost', (peelFlash * 0.34).toFixed(3));
+    ticketTab.style.setProperty('--stub-foil-boost', (peelFlash * 0.42).toFixed(3));
   }
 
   function updateScrollScenes() {
@@ -256,7 +268,7 @@
     ticketBaseRx = 18 * (1 - ticketIn) + 5.5 - 12 * ticketOut;
     ticketBaseRy = -12 * (1 - ticketIn) + (-5.5 + 11 * ticketHold);
     ticketBaseRz = -2.5 + 1.2 * (1 - ticketIn);
-    ticketBaseGx = 22 + ticketHold * 56;
+    ticketBaseGx = 12 + ticketHold * 76;
     ticketBaseGy = 24 + Math.sin(ticketHold * Math.PI) * 26;
     if (!ticketPointerActive) {
       ticketCurGx = ticketBaseGx;
@@ -312,8 +324,8 @@
       ticketPointerActive = true;
       ticketTargetRy = nx * 10;
       ticketTargetRx = -ny * 8;
-      ticketTargetGx = 50 + nx * 38;
-      ticketTargetGy = 50 + ny * 34;
+      ticketTargetGx = 50 + nx * 44;
+      ticketTargetGy = 50 + ny * 36;
       queueTicketTilt();
     }, { passive: true });
     openingStage.addEventListener('pointerleave', function () {

@@ -19,9 +19,10 @@
   <link rel="canonical" href="https://rocafa.2027.studioxuan.qzz.io/" />
   <link rel="icon" href="assets/materials/brand/header-logo.ico?v=20270319-opt" type="image/x-icon" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/materials/brand/apple-touch-icon.png?v=20270319-opt" />
-  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/notoseriftc-site.woff2?v=20270319-modal" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/notoseriftc-site.woff2?v=20270319-v2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cormorant-garamond-italic-site.woff2?v=20270319-opt" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cormorant-garamond-site.woff2?v=20270319-opt" crossorigin />
-  <link rel="stylesheet" href="assets/css/site.css?v=20270319-glow" />
+  <link rel="stylesheet" href="assets/css/site.css?v=20270319-v2" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -98,7 +99,7 @@
         <!-- 1. Hero Section -->
         <section class="hero-scene">
           <div class="hero-stage scene-stage">
-            <img class="hero-orbit" src="assets/materials/brand/hero-watermark.webp?v=20270319-logo" width="256" height="256" alt="" aria-hidden="true" decoding="async" />
+            <img class="hero-orbit" src="assets/materials/brand/hero-watermark.webp?v=20270319-logo" width="768" height="768" alt="" aria-hidden="true" decoding="async" fetchpriority="low" />
             <svg class="star-trails hero-star-trails" viewBox="0 0 1000 460" aria-hidden="true" focusable="false">
               <path class="star-trail" pathLength="1" d="M22 336C94 328 153 360 250 295M741 156C838 90 905 127 978 84" />
               <path class="star-glint" d="M62 321v14m-7-7h14M898 116v16m-8-8h16M148 393v8m-4-4h8M811 69v8m-4-4h8" />
@@ -236,6 +237,15 @@
             </div>
           </div>
         </section>
+
+        <nav class="opening-progress" id="opening-progress" aria-label="開場章節進度" hidden>
+          <button type="button" class="opening-dot" data-phase="0" aria-label="前往序幕"></button>
+          <button type="button" class="opening-dot" data-phase="1" aria-label="前往主視覺"></button>
+          <button type="button" class="opening-dot" data-phase="2" aria-label="前往紀念票券"></button>
+          <button type="button" class="opening-dot" data-phase="3" aria-label="前往距離啟航"></button>
+          <button type="button" class="opening-dot" data-phase="4" aria-label="前往勇鷹起飛"></button>
+          <button type="button" class="opening-dot" data-phase="5" aria-label="前往晚會題詞"></button>
+        </nav>
       </div>
     </div>
 
@@ -307,7 +317,7 @@
             </div>
             <a class="journal-link" href="https://www.instagram.com/reel/DfCSSubyl4C/" target="_blank" rel="noopener noreferrer" aria-label="在 Instagram 查看原文：Upside Down">在 Instagram 查看原文</a>
             <div class="journal-frame">
-              <video class="journal-media" src="assets/materials/journal/upside-down.mp4" poster="assets/materials/journal/upside-down-poster.webp?v=20270319-opt" controls playsinline preload="none" aria-label="Upside Down" aria-describedby="upside-down-desc"></video>
+              <video class="journal-media" src="assets/materials/journal/upside-down.mp4?v=20270319-v2" poster="assets/materials/journal/upside-down-poster.webp?v=20270319-opt" controls playsinline preload="none" aria-label="Upside Down" aria-describedby="upside-down-desc"></video>
               <p id="upside-down-desc" class="visually-hidden">Upside Down 晚會宣傳短片，約九秒，畫面呈現空軍軍官學校學員整裝亮相與活動預告配樂。</p>
             </div>
           </article>
@@ -322,6 +332,10 @@
               <img class="journal-media journal-media-logo" src="assets/materials/brand/hero-watermark.webp?v=20270319-logo" width="768" height="768" alt="《越境·寰宇》晚會主視覺" loading="lazy" decoding="async" />
             </div>
           </article>
+        </div>
+        <div class="journal-pagination" id="journal-pagination" hidden>
+          <div class="journal-dots" role="group" aria-label="航誌頁碼"></div>
+          <p class="journal-counter font-display-en" id="journal-counter" aria-live="polite">1 / 6</p>
         </div>
       </div>
     </section>
@@ -604,6 +618,6 @@
     </div>
   </dialog>
 
-  <script src="assets/js/site.js?v=20270319-foil2" data-ajt-src="assets/js/ajt-scene.js?v=20270319-ajt-b" defer></script>
+  <script src="assets/js/site.js?v=20270319-v2" data-ajt-src="assets/js/ajt-scene.js?v=20270319-ajt-b" defer></script>
 </body>
 </html>

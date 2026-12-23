@@ -43,9 +43,18 @@
     setMobileMenu(false);
   });
 
+  var siteHeader = document.querySelector('.site-header');
   var opening = document.getElementById('hero');
   var openingStage = opening.querySelector('.opening-stage');
   var headerInner = document.querySelector('.header-inner');
+  var openingProgressNav = document.getElementById('opening-progress');
+  var openingDots = openingProgressNav ? Array.from(openingProgressNav.querySelectorAll('.opening-dot')) : [];
+  var navSectionLinks = Array.from(document.querySelectorAll('.desktop-nav a[href^="#"], .mobile-menu a[href^="#"]'));
+  var trackedSections = ['#journal', '#info', '#schedule', '#faq']
+    .map(function (sel) { return document.querySelector(sel); })
+    .filter(Boolean);
+  var activeNavHash = '';
+  var lastTakeoffFlight = 0;
   var heroStage = opening.querySelector('.hero-stage');
   var invitationCaption = opening.querySelector('.invitation-caption');
   var ticketPlane = opening.querySelector('.tear-ticket-plane');
@@ -96,6 +105,8 @@
     ajtUnavailable = true;
     takeoffRenderer = null;
     takeoffScene.hidden = true;
+    var takeoffDot = openingProgressNav && openingProgressNav.querySelector('[data-phase="4"]');
+    if (takeoffDot) takeoffDot.hidden = true;
     var idx = openingPhases.indexOf(takeoffPhase);
     if (idx !== -1) {
       openingPhases.splice(idx, 1);
@@ -313,19 +324,69 @@
     ticketTab.style.setProperty('--stub-satin-boost', (peelFlash * 0.20).toFixed(3));
   }
 
+  function updateHeaderAndScrollSpy(position) {
+    var scrollY = window.scrollY;
+    if (siteHeader) {
+      siteHeader.classList.toggle('is-scrolled', scrollY > 12);
+      var ratio = limitProgress(position / Math.max(1, mottoPhase.end));
+      var inOpening = scrollY > 12 && scrollY < openingStart + mottoPhase.end + 48;
+      siteHeader.style.setProperty('--opening-progress', ratio.toFixed(4));
+      siteHeader.style.setProperty('--opening-progress-opacity', inOpening ? '1' : '0');
+    }
+
+    var headerHeight = headerInner.getBoundingClientRect().height;
+    var spyOffset = headerHeight + Math.min(220, window.innerHeight * 0.3);
+    var nextHash = '';
+    for (var i = 0; i < trackedSections.length; i++) {
+      if (trackedSections[i].getBoundingClientRect().top <= spyOffset) {
+        nextHash = '#' + trackedSections[i].id;
+      }
+    }
+    if (nextHash !== activeNavHash) {
+      activeNavHash = nextHash;
+      navSectionLinks.forEach(function (link) {
+        if (link.getAttribute('href') === activeNavHash) {
+          link.setAttribute('aria-current', 'location');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      });
+    }
+  }
+
   function updateScrollScenes() {
     sceneFrame = 0;
     var position = Math.max(0, Math.min(mottoPhase.end, window.scrollY - openingStart));
+    updateHeaderAndScrollSpy(position);
     if (position === lastPosition) return;
     lastPosition = position;
 
     // Each scene reaches zero at the same scroll position where the next one begins.
-    openingPhases.forEach(function (phase) {
+    var activePhaseIdx = 0;
+    var bestOpacity = -1;
+    openingPhases.forEach(function (phase, idx) {
       var opacity = position < phase.enterEnd ? arrival(phase, position) : 1 - departure(phase, position);
+      if (opacity > bestOpacity) {
+        bestOpacity = opacity;
+        activePhaseIdx = idx;
+      }
       if (phase.opacity === opacity) return;
       phase.opacity = opacity;
       phase.layer.style.opacity = opacity;
     });
+
+    if (openingDots.length) {
+      var activePhaseObj = openingPhases[activePhaseIdx];
+      var allPhaseMap = [titlePhase, logoPhase, ticketPhase, countdownPhase, takeoffPhase, mottoPhase];
+      var canonicalIdx = allPhaseMap.indexOf(activePhaseObj);
+      openingDots.forEach(function (dot) {
+        if (Number(dot.dataset.phase) === canonicalIdx) {
+          dot.setAttribute('aria-current', 'step');
+        } else {
+          dot.removeAttribute('aria-current');
+        }
+      });
+    }
 
     var titleExit = departure(titlePhase, position);
     titlePhase.layer.style.transform = 'translate3d(0, ' + (-48 * titleExit) + 'px, 0) scale(' + (1 - 0.10 * titleExit) + ')';
@@ -360,8 +421,9 @@
     if (takeoffRenderer) {
       var flightStart = takeoffPhase.enterEnd + (takeoffPhase.exitStart - takeoffPhase.enterEnd) * 0.10;
       var flight = limitProgress((position - flightStart) / (takeoffPhase.end - flightStart));
+      lastTakeoffFlight = flight;
       takeoffCaption.style.setProperty('--caption-opacity', easeScene((flight - 0.65) / 0.17));
-      takeoffRenderer.update(flight, takeoffPhase.opacity > 0, openingWidth, openingHeight);
+      takeoffRenderer.update(flight, !document.hidden && takeoffPhase.opacity > 0, openingWidth, openingHeight);
     } else if (!ajtLoadStarted && position > 10) {
       loadAjtScene();
     }
@@ -372,6 +434,20 @@
   }
 
   main.classList.add('has-scroll-scenes');
+  if (openingProgressNav) {
+    openingProgressNav.hidden = false;
+    var allPhaseMap = [titlePhase, logoPhase, ticketPhase, countdownPhase, takeoffPhase, mottoPhase];
+    openingDots.forEach(function (dot) {
+      dot.addEventListener('click', function () {
+        var targetPhase = allPhaseMap[Number(dot.dataset.phase)];
+        if (!targetPhase || openingPhases.indexOf(targetPhase) === -1) return;
+        var targetPos = targetPhase === titlePhase
+          ? 0
+          : (targetPhase.enterEnd + targetPhase.exitStart) * 0.5;
+        window.scrollTo({ top: Math.max(0, openingStart + targetPos), behavior: 'smooth' });
+      });
+    });
+  }
   measureOpening();
   if ('requestIdleCallback' in window) {
     window.requestIdleCallback(loadAjtScene, { timeout: 1800 });
@@ -416,7 +492,7 @@
 
   // Mobile: real-time physical reflection driven by DeviceOrientationEvent sensor.
   function onDeviceOrientation(event) {
-    if (event.beta == null || event.gamma == null) return;
+    if (document.hidden || event.beta == null || event.gamma == null) return;
     if (!sensorActive) sensorActive = true;
     if (!(ticketPhase.opacity > 0.05)) return;
 
@@ -709,9 +785,14 @@
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
       stopCountdown();
+      if (takeoffRenderer) {
+        takeoffRenderer.update(lastTakeoffFlight, false, openingWidth, openingHeight);
+      }
     } else {
       updateCountdown();
       startCountdown();
+      lastPosition = undefined;
+      queueSceneUpdate();
     }
   });
 
@@ -796,6 +877,7 @@
     button.hidden = false;
     button.addEventListener('click', function () {
       modalOpener = button;
+      modal.classList.remove('is-lightbox');
       modalSubtitle.textContent = subtitle;
       modalTitle.textContent = title;
       modalBody.innerHTML = content;
@@ -829,24 +911,126 @@
     }
   });
   modal.addEventListener('close', function () {
+    modal.classList.remove('is-lightbox');
     document.body.classList.remove('dialog-open');
-    modalOpener.focus({ preventScroll: true });
+    if (modalOpener && typeof modalOpener.focus === 'function') {
+      modalOpener.focus({ preventScroll: true });
+    }
   });
 
   var journalList = document.getElementById('journal-list');
   var journalControls = document.querySelector('.journal-controls');
   var journalButtons = journalControls.querySelectorAll('button');
+  var journalCards = Array.from(journalList.children);
+  var journalPagination = document.getElementById('journal-pagination');
+  var journalDotsWrap = journalPagination && journalPagination.querySelector('.journal-dots');
+  var journalCounter = document.getElementById('journal-counter');
+  var journalDots = [];
 
   function journalCardStep() {
-    var cards = journalList.children;
-    return cards[1].offsetLeft - cards[0].offsetLeft;
+    if (journalCards.length < 2) return journalList.clientWidth;
+    return journalCards[1].offsetLeft - journalCards[0].offsetLeft;
   }
+
+  if (journalPagination && journalDotsWrap && journalCards.length > 1) {
+    journalPagination.hidden = false;
+    journalCards.forEach(function (card, index) {
+      var titleEl = card.querySelector('.item-title');
+      var titleText = titleEl ? titleEl.textContent.trim() : '';
+      var dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'journal-dot';
+      dot.setAttribute('aria-label', '前往第 ' + (index + 1) + ' 篇航誌：' + titleText);
+      dot.addEventListener('click', function () {
+        var step = journalCardStep();
+        journalList.scrollTo({ left: index * step, behavior: 'smooth' });
+      });
+      journalDotsWrap.appendChild(dot);
+      journalDots.push(dot);
+    });
+  }
+
+  // In-page photo lightbox for all journal photos
+  journalCards.forEach(function (card) {
+    var titleEl = card.querySelector('.item-title');
+    var metaEl = card.querySelector('.journal-meta');
+    var copyEl = card.querySelector('.journal-entry-copy');
+    var linkEl = card.querySelector('.journal-link');
+    var imgs = Array.from(card.querySelectorAll('img.journal-media'));
+    imgs.forEach(function (img) {
+      var titleText = titleEl ? titleEl.textContent.trim() : '寰宇航誌';
+      img.setAttribute('role', 'button');
+      img.tabIndex = 0;
+      img.setAttribute('aria-label', '放大檢視照片：' + titleText);
+      var openLightbox = function () {
+        modalOpener = img;
+        modal.classList.add('is-lightbox');
+        modalSubtitle.textContent = metaEl ? metaEl.textContent.trim() : 'ROCAFA 2027';
+        modalTitle.textContent = titleText;
+        modalBody.textContent = '';
+
+        var photo = document.createElement('img');
+        photo.className = 'modal-lightbox-img';
+        photo.src = img.currentSrc || img.src;
+        photo.alt = img.alt;
+        if (img.width && img.height) {
+          photo.width = img.width;
+          photo.height = img.height;
+        }
+        modalBody.appendChild(photo);
+
+        if (copyEl) {
+          var caption = document.createElement('p');
+          caption.className = 'modal-lightbox-caption';
+          caption.textContent = copyEl.textContent.trim();
+          modalBody.appendChild(caption);
+        }
+
+        if (linkEl) {
+          var wrap = document.createElement('div');
+          wrap.className = 'modal-lightbox-link';
+          var anchor = document.createElement('a');
+          anchor.className = 'btn-outline';
+          anchor.href = linkEl.href;
+          anchor.target = '_blank';
+          anchor.rel = 'noopener noreferrer';
+          anchor.textContent = '在 Instagram 查看原文';
+          wrap.appendChild(anchor);
+          modalBody.appendChild(wrap);
+        }
+
+        modal.showModal();
+        document.body.classList.add('dialog-open');
+      };
+      img.addEventListener('click', openLightbox);
+      img.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openLightbox();
+        }
+      });
+    });
+  });
 
   function updateJournalControls() {
     var maxScroll = journalList.scrollWidth - journalList.clientWidth;
     journalControls.hidden = maxScroll <= 1;
     journalButtons[0].setAttribute('aria-disabled', String(journalList.scrollLeft <= 1));
     journalButtons[1].setAttribute('aria-disabled', String(journalList.scrollLeft >= maxScroll - 1));
+
+    if (journalDots.length) {
+      var step = Math.max(1, journalCardStep());
+      var activeIdx = journalList.scrollLeft >= maxScroll - 2
+        ? journalCards.length - 1
+        : Math.max(0, Math.min(journalCards.length - 1, Math.round(journalList.scrollLeft / step)));
+      journalDots.forEach(function (dot, idx) {
+        if (idx === activeIdx) dot.setAttribute('aria-current', 'true');
+        else dot.removeAttribute('aria-current');
+      });
+      if (journalCounter) {
+        journalCounter.textContent = (activeIdx + 1) + ' / ' + journalCards.length;
+      }
+    }
   }
 
   journalButtons.forEach(function (button, index) {

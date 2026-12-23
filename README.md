@@ -10,12 +10,12 @@
 
 | 想查的資訊 | 直接前往 |
 | --- | --- |
-| 五篇活動貼文與影片 | [寰宇航誌](https://rocafa.2027.studioxuan.qzz.io/#journal) |
+| 六篇活動貼文與影片 | [寰宇航誌](https://rocafa.2027.studioxuan.qzz.io/#journal) |
 | 地點、交通、服裝與行事曆 | [晚會資訊](https://rocafa.2027.studioxuan.qzz.io/#info) |
 | 入場、開場、演出與散場 | [晚會航程](https://rocafa.2027.studioxuan.qzz.io/#schedule) |
 | 報名步驟與入場證件 | [報名流程](https://rocafa.2027.studioxuan.qzz.io/#protocol) · [入場須知](https://rocafa.2027.studioxuan.qzz.io/#faq) |
 
-最新航誌 [London Airlines](https://www.instagram.com/p/DhK-iPjEgwm/) 記錄嘉義國際管樂節的雨中演出。開啟航誌後，點選「旗隊」或「樂隊」即可切換照片。
+最新航誌 [Athens Airlines](https://www.instagram.com/p/DhStoEpy7Eh/) 記錄與海軍官校並肩合影的交流時刻；[London Airlines](https://www.instagram.com/p/DhK-iPjEgwm/) 則收錄嘉義國際管樂節的雨中演出，點選「旗隊」或「樂隊」即可切換照片。
 
 ## 本機預覽
 
